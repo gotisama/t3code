@@ -650,6 +650,15 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     expect(ids[2]).not.toEqual(ids[0]);
     // Without a key every launch is new.
     expect(ids[3]).not.toEqual(ids[4]);
+    const uuid = "45cdba34-c710-40d1-b08e-031a52897304";
+    yield* launch("kanban_fix-1");
+    yield* launch(`kanban_other_${uuid}`);
+    expect(launched.every((input) => input.initialTag === undefined)).toBe(true);
+    for (const prefix of ["", "master_", "brief_", "extract_", "verify_"]) {
+      yield* launch(`kanban_${prefix}${uuid}`);
+      expect(launched.at(-1)?.initialTag).toBe("t3-kanban");
+      expect(launched.at(-1)?.threadId).toMatch(/^mcp:launch:[0-9a-f]{64}$/);
+    }
   }),
 );
 

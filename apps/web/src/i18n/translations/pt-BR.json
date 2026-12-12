@@ -23434,5 +23434,13 @@
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nenhuma opção selecionada"
+  "eaf3beb8101eccd9": "Nenhuma opção selecionada",
+  "31b6579842432f03": "Quadro de tarefas",
+  "63695b3aa12c17f2": "Configurações do quadro",
+  "b6a4d163a7b69936": "Mostrar conversas do quadro na barra lateral",
+  "387b6c7a40447660": "URL do quadro",
+  "25289b2edb1d053c": "Use outra origem HTTP ou HTTPS sem credenciais, parâmetros de consulta ou fragmento.",
+  "835bd9760d7a8a7c": "É preciso usar HTTPS para incorporar este quadro.",
+  "4dbd6ce4b78aa154": "Definir URL do quadro",
+  "df6677fa152cbcb7": "Configurações do quadro"
 }

@@ -25072,5 +25072,13 @@
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nic nie wybrano"
+  "eaf3beb8101eccd9": "Nic nie wybrano",
+  "31b6579842432f03": "Tablica zadań",
+  "63695b3aa12c17f2": "Ustawienia tablicy",
+  "b6a4d163a7b69936": "Pokaż wątki tablicy na pasku bocznym",
+  "387b6c7a40447660": "Adres URL tablicy",
+  "25289b2edb1d053c": "Użyj innego źródła HTTP lub HTTPS bez danych logowania, parametrów zapytania i fragmentu.",
+  "835bd9760d7a8a7c": "Osadzenie tej tablicy wymaga HTTPS.",
+  "4dbd6ce4b78aa154": "Ustaw adres URL tablicy",
+  "df6677fa152cbcb7": "Ustawienia tablicy"
 }

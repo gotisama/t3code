@@ -49,9 +49,41 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
+import { boardUrl, defaultBoardUrl, visibleSidebarThreads } from "../kanban";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
+
+describe("task board", () => {
+  it("ignores titles, unrelated tags and the transport used for ordinary chats", () => {
+    const source = makeThreadFixture().source;
+    const manual = { source: { ...source, title: "Task board", tags: ["kanban"] } };
+    const tool = { source: { ...source, creationSource: "mcp" as const } };
+    const work = { source: { ...source, tags: ["review", "t3-kanban"] } };
+    const all = [manual, work, tool];
+    expect(visibleSidebarThreads(all, false)).toEqual([manual, tool]);
+    expect(visibleSidebarThreads(all, true)).toBe(all);
+  });
+
+  it("derives only the server host and rejects unsafe or recursive frames", () => {
+    const app = "https://app.example";
+    expect(defaultBoardUrl("http://[::1]:3773/path?x=y")).toBe("http://[::1]:18390");
+    expect(defaultBoardUrl("https://host.example/remote")).toBe("https://host.example:18390");
+    expect(defaultBoardUrl(null)).toBe("");
+    expect(boardUrl("https://board.example", app)).toBe("https://board.example/#/board");
+    expect(boardUrl("https://board.example/#/board", app)).toBe("https://board.example/#/board");
+    expect(boardUrl("https://board.example/tasks/", app)).toBe("https://board.example/tasks/");
+    for (const invalid of [
+      app + "/kanban",
+      "javascript:void(0)",
+      "//host.example",
+      "https://name@board.example/",
+      "https://board.example/?x=y",
+      "https://board.example/#fragment",
+    ])
+      expect(boardUrl(invalid, app)).toBeNull();
+  });
+});
 
 describe("deleteSelectedThreadEntries", () => {
   const entries = [{ threadKey: "one" }, { threadKey: "two" }, { threadKey: "three" }] as const;

@@ -23533,5 +23533,13 @@
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
   "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
-  "eaf3beb8101eccd9": "Aucune sélection"
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "31b6579842432f03": "Tableau des tâches",
+  "63695b3aa12c17f2": "Paramètres du tableau",
+  "b6a4d163a7b69936": "Afficher les fils du tableau dans la barre latérale",
+  "387b6c7a40447660": "URL du tableau",
+  "25289b2edb1d053c": "Utilisez une autre origine HTTP ou HTTPS sans identifiants, paramètres ni fragment.",
+  "835bd9760d7a8a7c": "L’intégration de ce tableau nécessite HTTPS.",
+  "4dbd6ce4b78aa154": "Définir l’URL du tableau",
+  "df6677fa152cbcb7": "Paramètres du tableau"
 }

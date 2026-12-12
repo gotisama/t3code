@@ -16,6 +16,7 @@ import {
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
 
@@ -37,12 +38,12 @@ const storageKey = "t3code:thread-search-history:v1";
 
 // Mounts the whole app on the second thread with `history` as the saved recent searches.
 // Each test mounts its own app: one long flow overran the per-test timeout on slow CI runners.
-async function openSearchApp(history: ReadonlyArray<string> = []) {
+async function openSearchApp(history: ReadonlyArray<string> = [], extra: FakeThread[] = []) {
   await using stack = new AsyncDisposableStack();
   const searchHistory = useSearchQueryHistoryStore.getState();
   searchHistory.clear();
   for (const query of history) searchHistory.remember(query);
-  stack.use(installFakeEnvironment([first, second]));
+  stack.use(installFakeEnvironment([first, second, ...extra]));
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -73,6 +74,39 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
 }
 
 const menuItem = (name: string) => page.getByRole("menuitem", { name, exact: true });
+
+it("keeps board work out of the sidebar and search until the user opts in", async () => {
+  const work = { ...threadWithHistory("search-board", 1), tags: ["t3-kanban"] };
+  // A same-origin frame is refused, so the fixture never contacts a real board.
+  localStorage.setItem("t3code.kanban.url", JSON.stringify(window.location.origin));
+  using _storage = {
+    [Symbol.dispose]() {
+      localStorage.removeItem("t3code.kanban.url");
+      localStorage.removeItem("t3code.kanban.showThreads");
+    },
+  };
+  const { app, router, search, results } = await openSearchApp([], [work]);
+  await using _app = app;
+  await expect.element(page.getByText(second.title, { exact: true })).toBeVisible();
+  await expect.element(page.getByText(work.title, { exact: true })).not.toBeInTheDocument();
+  await userEvent.fill(search, "search-");
+  await expect.element(results.getByRole("option")).toHaveLength(2);
+  await page.getByRole("button", { name: "Task board" }).click();
+  await expect.element(page.getByRole("heading", { name: "Task board" })).toBeVisible();
+  expect(router.state.location.pathname).toBe("/kanban");
+  await page.getByRole("button", { name: "Board settings" }).first().click();
+  const toggle = page.getByRole("switch", { name: "Show board threads in sidebar" });
+  await expect.element(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect.element(toggle).toBeChecked();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.fill(search, "search-");
+  await expect.element(results.getByRole("option")).toHaveLength(3);
+  await results.getByRole("option", { name: new RegExp(work.title) }).click();
+  await vi.waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${work.id}`),
+  );
+});
 
 it("keeps the search query and results after opening a result", async () => {
   const { app, router, search, results } = await openSearchApp();

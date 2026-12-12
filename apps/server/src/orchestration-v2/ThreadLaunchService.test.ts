@@ -1909,7 +1909,7 @@ it.effect("replays a server-allocated launch", () =>
         message: "Only once",
         workspace: { type: "worktree", baseRef: "main" },
       });
-      const first = yield* launches.launch(rest);
+      const first = yield* launches.launch({ ...rest, initialTag: "from-launch" });
       // One commit holds the thread and its first run, so no client sees the thread idle between.
       const launchCommits = yield* threads
         .streamStoredEventsFrom({ threadId: first.threadId })
@@ -1925,8 +1925,11 @@ it.effect("replays a server-allocated launch", () =>
         Array.from(launchCommits, (stored) => stored.commandId),
         [rest.commandId, rest.commandId],
       );
+      const created = launchCommits.find((stored) => stored.event.type === "thread.created")?.event;
+      assert.deepEqual(created?.type === "thread.created" && created.payload.tags, ["from-launch"]);
       yield* Deferred.await(setupEntered);
       const retry = yield* launches.launch(rest);
+      assert.deepEqual(retry.projection.thread.tags, ["from-launch"]);
       assert.equal(first.threadId, retry.threadId);
       assert.isFalse(first.resumed);
       assert.isTrue(retry.resumed);

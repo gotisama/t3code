@@ -1,6 +1,7 @@
 import {
   CommandId,
   type EnvironmentId,
+  KANBAN_THREAD_TAG,
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
@@ -200,6 +201,10 @@ const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(functio
   if (branch.length === 0) return yield* unreadable;
   return { type: "worktree" as const, baseRef: branch };
 });
+
+// Match the board's launch keys before hashing. Titles and other MCP clients' keys stay unrelated.
+const kanbanLaunchKey =
+  /^kanban_(?:(?:master|brief|extract|verify)_)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** A fixed-length id, so a long key fits in the scratch folder name derived from it. */
 const launchCommandId = Effect.fn("mcp.launchCommandId")(function* (
@@ -612,6 +617,9 @@ const launchesThread = McpToolAccess.startsThreads(
             }),
         createdBy: "agent",
         creationSource: "mcp",
+        ...(input.clientRequestId !== undefined && kanbanLaunchKey.test(input.clientRequestId)
+          ? { initialTag: KANBAN_THREAD_TAG }
+          : {}),
         ...(linkOrigin === undefined ? {} : { linkOrigin }),
         // Kept only alongside linkOrigin: thread.create drops it otherwise.
         ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),

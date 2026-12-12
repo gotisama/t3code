@@ -79,7 +79,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, KanbanIcon, PlusIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -255,7 +255,8 @@ import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
-import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
+import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
+import { useShowKanbanThreads, visibleSidebarThreads } from "../kanban";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -1170,7 +1171,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const threads = useQuietThreadShells(isSearchingThreads);
+  const [showKanbanThreads] = useShowKanbanThreads();
+  const threads = visibleSidebarThreads(
+    useQuietThreadShells(isSearchingThreads),
+    showKanbanThreads,
+  );
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3550,6 +3555,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            <SidebarMenuButton
+              isActive={routeUtilityPathname === "/kanban" || routeUtilityPathname === "/kanban/"}
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/kanban" });
+              }}
+            >
+              <KanbanIcon aria-hidden />
+              <span>{gt`Task board`}</span>
+            </SidebarMenuButton>
           </SidebarGroup>
         }
       >

@@ -23126,5 +23126,13 @@
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
-  "eaf3beb8101eccd9": "None selected"
+  "eaf3beb8101eccd9": "None selected",
+  "31b6579842432f03": "Task board",
+  "63695b3aa12c17f2": "Board settings",
+  "b6a4d163a7b69936": "Show board threads in sidebar",
+  "387b6c7a40447660": "Board URL",
+  "25289b2edb1d053c": "Use a separate HTTP or HTTPS origin without credentials, query or fragment.",
+  "835bd9760d7a8a7c": "Embedding this board requires HTTPS.",
+  "4dbd6ce4b78aa154": "Set a board URL",
+  "df6677fa152cbcb7": "Board settings"
 }

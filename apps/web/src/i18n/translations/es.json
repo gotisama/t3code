@@ -23426,5 +23426,13 @@
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Ninguna opción seleccionada"
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
+  "31b6579842432f03": "Tablero de tareas",
+  "63695b3aa12c17f2": "Configuración del tablero",
+  "b6a4d163a7b69936": "Mostrar hilos del tablero en la barra lateral",
+  "387b6c7a40447660": "URL del tablero",
+  "25289b2edb1d053c": "Usa otro origen HTTP o HTTPS sin credenciales, parámetros de consulta ni fragmentos.",
+  "835bd9760d7a8a7c": "Para insertar este tablero se necesita HTTPS.",
+  "4dbd6ce4b78aa154": "Configurar la URL del tablero",
+  "df6677fa152cbcb7": "Configuración del tablero"
 }
