@@ -59,7 +59,7 @@ describe("main app return location", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).not.toMatch(/^\/usage\/?$/));
   });
 
-  it.each(["/workflows/", "/kanban/"])(
+  it.each(["/workflows/", "/kanban/", "/messages/"])(
     "does not return Back to a utility page loaded at %s",
     async (path) => {
       await using screen = await render(<ReturnControls />, { router: path });

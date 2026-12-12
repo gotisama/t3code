@@ -23,7 +23,7 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
-export function BoardQuestions({
+export function ThreadQuestions({
   thread,
   request,
 }: {

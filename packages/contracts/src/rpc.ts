@@ -5,6 +5,14 @@ import {
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
+import {
+  MessengerCommand,
+  MessengerDirectory,
+  MessengerError,
+  MessengerHistory,
+  MessengerHistoryInput,
+  MessengerReceipt,
+} from "./messenger.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import {
   AgentMcpServers,
@@ -636,6 +644,9 @@ export const WS_METHODS = {
   serverRemoveKeybinding: "server.removeKeybinding",
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
+  messengerDirectory: "messenger.directory",
+  messengerHistory: "messenger.history",
+  messengerCommand: "messenger.command",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -1017,6 +1028,25 @@ const WsServerGetStorageCleanupReportRpc = Rpc.make(WS_METHODS.serverGetStorageC
   success: Schema.NullOr(StorageCleanupReport),
   stream: true,
   error: EnvironmentAuthorizationError,
+});
+
+const MessengerRpcError = Schema.Union([EnvironmentAuthorizationError, MessengerError]);
+const WsMessengerDirectoryRpc = Rpc.make(WS_METHODS.messengerDirectory, {
+  payload: Schema.Struct({}),
+  success: MessengerDirectory,
+  error: MessengerRpcError,
+  stream: true,
+});
+const WsMessengerHistoryRpc = Rpc.make(WS_METHODS.messengerHistory, {
+  payload: MessengerHistoryInput,
+  success: MessengerHistory,
+  error: MessengerRpcError,
+  stream: true,
+});
+const WsMessengerCommandRpc = Rpc.make(WS_METHODS.messengerCommand, {
+  payload: MessengerCommand,
+  success: MessengerReceipt,
+  error: MessengerRpcError,
 });
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
@@ -2740,6 +2770,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRemoveKeybindingRpc,
   WsServerRunStorageCleanupRpc,
   WsServerGetStorageCleanupReportRpc,
+  WsMessengerDirectoryRpc,
+  WsMessengerHistoryRpc,
+  WsMessengerCommandRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,

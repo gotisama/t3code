@@ -4,6 +4,7 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import {
   isKanbanTag,
+  MESSENGER_THREAD_TAG,
   KANBAN_CONTROLLER_TAG,
   KANBAN_THREAD_TAG,
   type OrchestrationV2ThreadShell,
@@ -19,6 +20,10 @@ export type BoardItem = { thread: EnvironmentThreadShell; project: EnvironmentPr
 
 type Card = Pick<EnvironmentThreadShell, "source">;
 
+export function isMessengerThread(thread: Card) {
+  return thread.source.tags?.includes(MESSENGER_THREAD_TAG) === true;
+}
+
 export function isController(thread: Card) {
   return thread.source.tags?.includes(KANBAN_CONTROLLER_TAG) === true;
 }
@@ -31,8 +36,9 @@ export function visibleSidebarThreads<T extends Card>(
   threads: readonly T[],
   show: boolean,
 ): readonly T[] {
-  if (show || !threads.some((thread) => thread.source.tags?.some(isKanbanTag))) return threads;
-  return threads.filter((thread) => !thread.source.tags?.some(isKanbanTag));
+  const hidden = (thread: T) =>
+    isMessengerThread(thread) || (!show && thread.source.tags?.some(isKanbanTag));
+  return threads.some(hidden) ? threads.filter((thread) => !hidden(thread)) : threads;
 }
 
 export const boardStages = ["todo", "running", "attention", "review", "done"] as const;
@@ -44,7 +50,6 @@ export function cardStage(thread: EnvironmentThreadShell): BoardStage {
 
 export function needsBoardDecision(thread: EnvironmentThreadShell) {
   if (thread.archivedAt || thread.source.deletedAt || thread.lineage.parentThreadId) return false;
-  if (isController(thread)) return cardStage(thread) === "attention";
   if (!isBoardTask(thread)) return false;
   const stage = cardStage(thread);
   return stage === "attention" || stage === "review";

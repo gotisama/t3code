@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+export const MESSENGER_THREAD_TAG = "t3-messenger";
 export const KANBAN_THREAD_TAG = "t3-kanban";
 export const KANBAN_CONTROLLER_TAG = "t3-kanban-controller";
 

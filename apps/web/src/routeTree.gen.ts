@@ -23,6 +23,7 @@ import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
 import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
+import { Route as ChatMessagesRouteImport } from './routes/_chat.messages'
 import { Route as ChatKanbanRouteImport } from './routes/_chat.kanban'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
@@ -125,6 +126,11 @@ const ChatPullRequestsRoute = ChatPullRequestsRouteImport.update({
 const ChatNewRoute = ChatNewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatMessagesRoute = ChatMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
   getParentRoute: () => ChatRoute,
 } as any)
 const ChatKanbanRoute = ChatKanbanRouteImport.update({
@@ -317,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/issues': typeof ChatIssuesRoute
   '/kanban': typeof ChatKanbanRoute
+  '/messages': typeof ChatMessagesRoute
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
@@ -365,6 +372,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/issues': typeof ChatIssuesRoute
   '/kanban': typeof ChatKanbanRoute
+  '/messages': typeof ChatMessagesRoute
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/kanban': typeof ChatKanbanRoute
+  '/_chat/messages': typeof ChatMessagesRoute
   '/_chat/new': typeof ChatNewRoute
   '/_chat/pull-requests': typeof ChatPullRequestsRoute
   '/_chat/settings': typeof ChatSettingsRouteWithChildren
@@ -468,6 +477,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/issues'
     | '/kanban'
+    | '/messages'
     | '/new'
     | '/pull-requests'
     | '/settings'
@@ -516,6 +526,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/issues'
     | '/kanban'
+    | '/messages'
     | '/new'
     | '/pull-requests'
     | '/settings'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/_chat/issues'
     | '/_chat/kanban'
+    | '/_chat/messages'
     | '/_chat/new'
     | '/_chat/pull-requests'
     | '/_chat/settings'
@@ -717,6 +729,13 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/new'
       preLoaderRoute: typeof ChatNewRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/messages': {
+      id: '/_chat/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof ChatMessagesRouteImport
       parentRoute: typeof ChatRoute
     }
     '/_chat/kanban': {
@@ -1029,6 +1048,7 @@ const ChatSettingsRouteWithChildren = ChatSettingsRoute._addFileChildren(
 interface ChatRouteChildren {
   ChatIssuesRoute: typeof ChatIssuesRoute
   ChatKanbanRoute: typeof ChatKanbanRoute
+  ChatMessagesRoute: typeof ChatMessagesRoute
   ChatNewRoute: typeof ChatNewRoute
   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
   ChatSettingsRoute: typeof ChatSettingsRouteWithChildren
@@ -1043,6 +1063,7 @@ interface ChatRouteChildren {
 const ChatRouteChildren: ChatRouteChildren = {
   ChatIssuesRoute: ChatIssuesRoute,
   ChatKanbanRoute: ChatKanbanRoute,
+  ChatMessagesRoute: ChatMessagesRoute,
   ChatNewRoute: ChatNewRoute,
   ChatPullRequestsRoute: ChatPullRequestsRoute,
   ChatSettingsRoute: ChatSettingsRouteWithChildren,

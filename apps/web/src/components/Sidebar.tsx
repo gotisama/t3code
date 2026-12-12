@@ -79,7 +79,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import { ChevronDownIcon, KanbanIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, KanbanIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -256,6 +256,8 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
+import { NavigationRail } from "./messenger/NavigationRail";
+import { MessagesBadge } from "./messenger/MessagesBadge";
 import { needsBoardDecision, useShowKanbanThreads, visibleSidebarThreads } from "../kanban";
 import {
   joinableGroups,
@@ -3505,6 +3507,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  if (
+    !isMobile &&
+    (routeUtilityPathname === "/messages" || routeUtilityPathname === "/messages/")
+  ) {
+    return (
+      <SidebarFolderDrop>
+        <NavigationRail
+          addProject={openAddProjectCommandPalette}
+          threads={allThreads}
+          decisions={boardInboxCount}
+        />
+      </SidebarFolderDrop>
+    );
+  }
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
@@ -3554,6 +3570,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            <SidebarMenuButton
+              isActive={
+                routeUtilityPathname === "/messages" || routeUtilityPathname === "/messages/"
+              }
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/messages" });
+              }}
+            >
+              <MessagesSquareIcon aria-hidden />
+              <span>{gt`Messages`}</span>
+              <MessagesBadge threads={allThreads} />
+            </SidebarMenuButton>
             <SidebarMenuButton
               isActive={routeUtilityPathname === "/kanban" || routeUtilityPathname === "/kanban/"}
               onClick={() => {

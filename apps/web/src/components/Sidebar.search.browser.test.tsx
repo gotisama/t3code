@@ -82,7 +82,8 @@ it("keeps board work out of the sidebar and search until the user opts in", asyn
       localStorage.removeItem("t3code.kanban.showThreads");
     },
   };
-  const { app, router, search, results } = await openSearchApp([], [work]);
+  const hidden = { ...threadWithHistory("search-messages", 2), tags: ["t3-messenger"] };
+  const { app, router, search, results } = await openSearchApp([], [work, hidden]);
   await using _app = app;
   await expect.element(page.getByText(second.title, { exact: true })).toBeVisible();
   await expect.element(page.getByText(work.title, { exact: true })).not.toBeInTheDocument();
@@ -91,7 +92,7 @@ it("keeps board work out of the sidebar and search until the user opts in", asyn
   await page.getByRole("button", { name: /^Task board/ }).click();
   await expect.element(page.getByRole("heading", { name: "Task board" })).toBeVisible();
   expect(router.state.location.pathname).toBe("/kanban");
-  await expect.element(page.getByRole("textbox", { name: "Task or message" })).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: "Task description" })).toBeVisible();
   expect(document.querySelector("iframe")).toBeNull();
   await page.getByRole("button", { name: "Board settings" }).first().click();
   const toggle = page.getByRole("switch", { name: "Show board threads in sidebar" });

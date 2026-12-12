@@ -17,6 +17,7 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   isKanbanTag,
+  MESSENGER_THREAD_TAG,
   KANBAN_CONTROLLER_TAG,
   KANBAN_THREAD_TAG,
   threadIssueKeysEqual,
@@ -4512,7 +4513,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.initialTag === KANBAN_THREAD_TAG && command.kanbanBrief
         ? { kanbanBrief: command.kanbanBrief }
         : {}),
-      ...(command.initialTag !== undefined && isKanbanTag(command.initialTag)
+      ...(command.initialTag !== undefined &&
+      (isKanbanTag(command.initialTag) || command.initialTag === MESSENGER_THREAD_TAG)
         ? { autoSettleDisabledAt: now, titleRenamed: true }
         : {}),
       activeProviderThreadId: null,
@@ -4901,6 +4903,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         commandType: command.type,
         cause: `Thread ${command.threadId} is deleted.`,
+      });
+    }
+    if (
+      command.type === "thread.tag.set" &&
+      (command.tag === MESSENGER_THREAD_TAG ||
+        (thread.tags?.includes(MESSENGER_THREAD_TAG) && isKanbanTag(command.tag)))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Messages owns the backing thread and its classification.",
       });
     }
     // A project coordinator is a constrained launch, never an existing chat renamed via tags.

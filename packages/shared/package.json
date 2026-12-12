@@ -8,6 +8,10 @@
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
     },
+    "./messengerMentions": {
+      "types": "./src/messengerMentions.ts",
+      "import": "./src/messengerMentions.ts"
+    },
     "./messageTimestamp": {
       "types": "./src/messageTimestamp.ts",
       "import": "./src/messageTimestamp.ts"

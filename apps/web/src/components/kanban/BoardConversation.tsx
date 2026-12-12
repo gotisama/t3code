@@ -1,4 +1,3 @@
-import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
@@ -8,15 +7,15 @@ import { useGT } from "gt-react";
 import { ArrowUpRightIcon, BotIcon, CircleAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { useAssetUrls } from "../../assets/assetUrls";
+import { StoredImages } from "../chat/StoredImages";
+export { StoredImages } from "../chat/StoredImages";
 import { cardStage } from "../../kanban";
 import { useEnvironmentThread } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { ThreadApprovalCard, ChildThreadApprovals } from "../chat/ChildThreadApprovals";
-import { BoardQuestions } from "./BoardQuestions";
-import { visibleBoardMessage } from "./useBoardActions";
+import { ThreadQuestions } from "../chat/ThreadQuestions";
 
 export function ThreadLink({ thread }: { thread: EnvironmentThreadShell }) {
   const gt = useGT();
@@ -36,12 +35,10 @@ export function ThreadLink({ thread }: { thread: EnvironmentThreadShell }) {
 
 export function BoardConversation({
   thread,
-  onAssign,
   children,
 }: {
   children?: ReactNode;
   thread: EnvironmentThreadShell;
-  onAssign?: (prompt: string, attachments: readonly { name: string; url: string | null }[]) => void;
 }) {
   const gt = useGT();
   const detail = useEnvironmentThread(thread.environmentId, thread.id);
@@ -56,16 +53,10 @@ export function BoardConversation({
   const last = messages.findLast(
     (message) => message.role === "assistant" && message.runId === thread.source.latestRunId,
   );
-  const request = messages.findLast(
-    (message) => message.role === "user" && message.runId === thread.source.latestRunId,
-  );
-  const transfer = onAssign ? imageResources(request?.attachments ?? []) : [];
-  const transferUrls = useAssetUrls(thread.environmentId, transfer);
   const plan = projection?.turnItems.findLast(
     (item) => item.type === "proposed_plan" && item.runId === thread.source.latestRunId,
   );
   const proposal = plan?.type === "proposed_plan" && !plan.streaming ? plan.markdown.trim() : "";
-  const answer = proposal || (last && !last.streaming ? last.text : "");
   const completed =
     thread.source.status === "completed" &&
     projection?.runs.some(
@@ -104,7 +95,7 @@ export function BoardConversation({
                   parseRawHtml={false}
                 />
               ) : (
-                <span className="whitespace-pre-wrap">{visibleBoardMessage(message.text)}</span>
+                <span className="whitespace-pre-wrap">{message.text}</span>
               )}
               {message.attachments.length > 0 && (
                 <StoredImages
@@ -147,7 +138,7 @@ export function BoardConversation({
             {requests?.userInputs.map((input) =>
               input.responseCapability !== "not_resumable" &&
               !thread.source.pendingRuntimeRequest?.userOnly ? (
-                <BoardQuestions key={input.requestId} thread={thread} request={input} />
+                <ThreadQuestions key={input.requestId} thread={thread} request={input} />
               ) : (
                 <div key={input.requestId}>
                   {input.questions.map((question) => (
@@ -189,86 +180,8 @@ export function BoardConversation({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ThreadLink thread={thread} />
-        {onAssign &&
-          answer &&
-          completed &&
-          (thread.source.kanbanHasResult !== false || proposal) &&
-          !thread.source.pendingRuntimeRequest && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={transfer.some((_, i) => !transferUrls[i])}
-              onClick={() =>
-                onAssign(
-                  [request && visibleBoardMessage(request.text), answer]
-                    .filter(Boolean)
-                    .join("\n\n"),
-                  transfer.map((resource, i) => ({
-                    name: resource.fileName,
-                    url: transferUrls[i] ?? null,
-                  })),
-                )
-              }
-            >{gt`Turn into a task`}</Button>
-          )}
       </div>
       {completed && children}
-    </div>
-  );
-}
-
-function imageResources(attachments: readonly ChatAttachment[]) {
-  return attachments.flatMap((image) =>
-    image.type === "image"
-      ? [
-          {
-            _tag: "attachment" as const,
-            attachmentId: image.id,
-            fileName: image.name,
-            mimeType: image.mimeType,
-          },
-        ]
-      : [],
-  );
-}
-
-export function StoredImages({
-  environmentId,
-  attachments,
-}: {
-  environmentId: EnvironmentId;
-  attachments: readonly ChatAttachment[];
-}) {
-  const resources = imageResources(attachments);
-  const urls = useAssetUrls(environmentId, resources);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  return (
-    <div className="flex flex-wrap gap-2 py-1">
-      {resources.map((image, index) => {
-        const url = urls[index];
-        const active = expanded === image.attachmentId;
-        return url ? (
-          <button
-            type="button"
-            key={image.attachmentId}
-            aria-expanded={active}
-            className="max-w-full overflow-hidden rounded-lg border"
-            onClick={() => setExpanded(active ? null : image.attachmentId)}
-          >
-            <img
-              src={url}
-              alt={image.fileName}
-              className={
-                active ? "max-h-[45dvh] max-w-full object-contain" : "size-16 object-cover"
-              }
-            />
-          </button>
-        ) : (
-          <span key={image.attachmentId} className="text-xs text-muted-foreground">
-            {image.fileName}
-          </span>
-        );
-      })}
     </div>
   );
 }

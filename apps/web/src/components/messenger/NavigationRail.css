@@ -1,0 +1,11 @@
+/* Keep the user's regular thread sidebar width. Only this page has its own inbox. */
+[data-slot="sidebar"][data-side="left"]:has([data-message-navigation]) {
+  --sidebar-width: max(
+    4.25rem,
+    calc(var(--workspace-controls-left, 0px) + var(--workspace-titlebar-control-size, 0px) + 0.5rem)
+  );
+}
+
+[data-slot="sidebar"]:has([data-message-navigation]) [data-slot="sidebar-rail"] {
+  display: none;
+}

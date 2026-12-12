@@ -8,7 +8,6 @@ import { useGT } from "gt-react";
 import { InboxIcon, KanbanIcon, MessagesSquareIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 
-import { BoardConversation, ThreadLink } from "../components/kanban/BoardConversation";
 import { BoardComposer } from "../components/kanban/BoardComposer";
 import { ProjectPicker, projectKey } from "../components/kanban/BoardFields";
 import { BoardGrid, cardKey, TaskSheet } from "../components/kanban/BoardGrid";
@@ -26,7 +25,13 @@ import { Switch } from "../components/ui/switch";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { isElectron } from "../env";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { isBoardTask, isController, needsBoardDecision, useShowKanbanThreads } from "../kanban";
+import {
+  isBoardTask,
+  isController,
+  isMessengerThread,
+  needsBoardDecision,
+  useShowKanbanThreads,
+} from "../kanban";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useProjects, useThreadShells } from "../state/entities";
 
@@ -39,21 +44,12 @@ function KanbanPage() {
     (t) => !t.archivedAt && !t.source.deletedAt && !t.lineage.parentThreadId,
   );
   const [targetKey, setTargetKey] = useLocalStorage("t3code.kanban.target", "", Schema.String);
-  const [supportKey, setSupportKey] = useLocalStorage("t3code.kanban.support", "", Schema.String);
   const [showThreads, setShowThreads] = useShowKanbanThreads();
   const [focus, setFocus] = useState(false);
-  const [openedBot, setOpenedBot] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const actions = useBoardActions();
   const projectByKey = new Map(projects.map((project) => [projectKey(project), project]));
   const target = projectByKey.get(targetKey) ?? null;
-  const support = projectByKey.get(supportKey) ?? null;
-  const controller = threads
-    .filter(
-      (t) =>
-        isController(t) && t.environmentId === support?.environmentId && t.projectId === support.id,
-    )
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const tasks = threads.filter(isBoardTask).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const items = tasks.map((thread) => ({
     thread,
@@ -100,13 +96,9 @@ function KanbanPage() {
           <div hidden={focus}>
             <BoardComposer
               target={target}
-              support={support}
               projects={projects}
-              controller={controller}
-              tasks={filtered}
               actions={actions}
               onPick={pick}
-              onSupport={(p) => setSupportKey(p ? projectKey(p) : "")}
               onCreated={() => setFocus(false)}
             />
           </div>
@@ -147,34 +139,6 @@ function KanbanPage() {
               />
             )}
           </div>
-          {focus &&
-            inbox.filter(isController).map((bot) => (
-              <div
-                key={cardKey(bot)}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/20 bg-warning-surface px-3 py-2 text-sm"
-              >
-                <button
-                  type="button"
-                  aria-expanded={openedBot === cardKey(bot)}
-                  onClick={() => setOpenedBot(openedBot === cardKey(bot) ? null : cardKey(bot))}
-                  className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
-                >
-                  <MessagesSquareIcon className="size-4 shrink-0 text-warning" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {gt`Coordinator`} ·{" "}
-                    {projectByKey.get(
-                      projectKey({ environmentId: bot.environmentId, id: bot.projectId }),
-                    )?.title ?? bot.projectId}
-                  </span>
-                </button>
-                <ThreadLink thread={bot} />
-                {openedBot === cardKey(bot) && (
-                  <div className="w-full rounded-lg bg-background p-3">
-                    <BoardConversation thread={bot} />
-                  </div>
-                )}
-              </div>
-            ))}
           <BoardGrid items={focus ? items : filtered} focus={focus} onOpen={setSelected} />
         </div>
       </div>
@@ -206,6 +170,7 @@ function AdoptChat({
       (t) =>
         !isBoardTask(t) &&
         !isController(t) &&
+        !isMessengerThread(t) &&
         (!target || (t.environmentId === target.environmentId && t.projectId === target.id)) &&
         t.title.toLowerCase().includes(filter.trim().toLowerCase()),
     )
