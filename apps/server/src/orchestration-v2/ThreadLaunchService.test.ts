@@ -20,6 +20,8 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   GitCommandError,
+  KANBAN_CONTROLLER_TAG,
+  KANBAN_THREAD_TAG,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -1309,9 +1311,10 @@ it.effect.each(["stable", "upstream/release"])(
       const fs = yield* FileSystem.FileSystem;
       const git = yield* GitVcsDriver.GitVcsDriver;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "launch-remote-base-" });
-      const cwd = `${directory}/repo`;
-      const remote = `${directory}/remote.git`;
-      const worktreePath = `${directory}/worktree`;
+      const path = yield* Path.Path;
+      const cwd = path.join(directory, "repo");
+      const remote = path.join(directory, "remote.git");
+      const worktreePath = path.join(directory, "worktree");
       yield* fs.makeDirectory(cwd);
       const command = (at: string, args: string[]) =>
         git.execute({ operation: "launch-test", cwd: at, args });
@@ -1887,6 +1890,126 @@ it.effect("does not run a message in the project root after an empty worktree la
       "the message starts in the project root although its worktree launch failed",
     );
   }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("guards an unstarted task against duplicate dispatch and premature acceptance", () => {
+  const harness = makeHarness();
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const card = yield* launches.launch({
+      ...launchInput({ command: "board:create", thread: "thread:board" }),
+      initialTag: KANBAN_THREAD_TAG,
+    });
+    const { threadId } = card;
+    assert.deepEqual(card.projection.thread.tags, [KANBAN_THREAD_TAG]);
+    assert.lengthOf(card.projection.runs, 0);
+    const dispatch = (id: string) =>
+      threads.dispatch({
+        type: "message.dispatch",
+        threadId,
+        commandId: CommandId.make(id),
+        messageId: MessageId.make(id),
+        kanbanExpectedRunId: null,
+        text: "Do the work",
+        createdBy: "user",
+        creationSource: "web",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+    yield* dispatch("board:send");
+    yield* dispatch("board:send");
+    assert.isTrue(Result.isFailure(yield* dispatch("board:duplicate").pipe(Effect.result)));
+    const { runs } = yield* threads.getThreadProjection(threadId);
+    assert.lengthOf(runs, 1);
+    const accept = yield* threads
+      .dispatch({
+        type: "thread.settle",
+        threadId,
+        commandId: CommandId.make("board:accept"),
+        expectedLatestRunId: runs[0]!.id,
+        acceptKanban: true,
+      })
+      .pipe(Effect.result);
+    assert.isTrue(Result.isFailure(accept));
+    assert.isUndefined((yield* threads.getThreadProjection(threadId)).thread.kanbanAcceptedRunId);
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("persists a board brief with images without running setup or work until dispatch", () => {
+  const harness = makeHarness();
+  const layerFiles = ServerConfig.layerTest(process.cwd(), { prefix: "t3-board-intake-" }).pipe(
+    Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+  );
+  return Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const fs = yield* FileSystem.FileSystem;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const pending = createPendingAttachmentId();
+    assert.isNotNull(pending);
+    const attachment: ChatAttachment = {
+      type: "image",
+      id: ChatAttachmentId.make(pending),
+      name: "example.png",
+      mimeType: "image/png",
+      sizeBytes: 4,
+    };
+    const pendingPath = resolveAttachmentPath({
+      attachmentsDir: config.attachmentsDir,
+      attachment,
+    });
+    assert.isNotNull(pendingPath);
+    yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+    yield* fs.writeFile(pendingPath, new Uint8Array([4, 3, 2, 1]));
+    const card = {
+      ...launchInput({ command: "board:create-brief", thread: "board:brief" }),
+      initialTag: KANBAN_THREAD_TAG,
+      kanbanBrief: {
+        text: "Check the design\nUse the attached example.",
+        attachments: [attachment],
+      },
+    };
+    const { threadId } = yield* ThreadMessageIntake.launchThread(card);
+    const replayed = yield* ThreadMessageIntake.launchThread(card);
+    assert.lengthOf(replayed.projection.runs, 0);
+    assert.lengthOf(replayed.projection.messages, 0);
+    assert.equal(harness.runSetup.mock.calls.length, 0);
+    assert.equal(harness.createWorktree.mock.calls.length, 0);
+    const brief = (yield* threads.getThreadProjection(threadId)).thread.kanbanBrief;
+    assert.ok(brief);
+    assert.equal(brief.text, card.kanbanBrief.text);
+    assert.notEqual(brief.attachments[0]?.id, attachment.id);
+    const attachedPath = resolveAttachmentPath({
+      attachmentsDir: config.attachmentsDir,
+      attachment: brief.attachments[0]!,
+    });
+    assert.isNotNull(attachedPath);
+    assert.deepEqual(yield* fs.readFile(attachedPath), new Uint8Array([4, 3, 2, 1]));
+    const promote = yield* threads
+      .dispatch({
+        type: "thread.tag.set",
+        commandId: CommandId.make("board:change-role"),
+        threadId,
+        tag: KANBAN_CONTROLLER_TAG,
+        tagged: true,
+      })
+      .pipe(Effect.result);
+    assert.isTrue(Result.isFailure(promote));
+    const dispatch = (id: string) =>
+      ThreadMessageIntake.launchThread({
+        ...launchInput({ command: id, thread: threadId }),
+        reuseExistingThread: true,
+        dispatchKanbanDraft: true,
+        initialMessage: brief,
+      });
+    yield* dispatch("board:dispatch-brief");
+    yield* dispatch("board:dispatch-brief");
+    assert.isTrue(Result.isFailure(yield* dispatch("board:send-again").pipe(Effect.result)));
+    const sent = yield* threads.getThreadProjection(threadId);
+    assert.lengthOf(sent.runs, 1);
+    assert.equal(sent.messages[0]?.text, brief.text);
+    assert.deepEqual(sent.messages[0]?.attachments, brief.attachments);
+  }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerFiles)));
 });
 
 it.effect("replays a server-allocated launch", () =>
@@ -2563,13 +2686,18 @@ const withLayoutProject = <A, E>(
     ]) {
       yield* git.execute({ operation: "launch-test", cwd: shop, args });
     }
+    // Use the same environment variables and line endings on Windows and POSIX shells.
+    yield* fileSystem.writeFileString(
+      path.join(shop, "create.cjs"),
+      [
+        "const { T3_WORKTREE_BRANCH, T3_WORKTREE_PROJECT_PATH } = process.env;",
+        `require("node:fs").appendFileSync(${JSON.stringify(ran)}, "create\\n");`,
+        'require("node:child_process").execFileSync("git", ["worktree", "add", "-q", "-b", T3_WORKTREE_BRANCH, T3_WORKTREE_PROJECT_PATH]);',
+      ].join("\n"),
+    );
     yield* fileSystem.writeFileString(
       path.join(shop, "t3.json"),
-      JSON.stringify({
-        worktreeLayout: {
-          create: `echo create >> "${ran}" && git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH"`,
-        },
-      }),
+      JSON.stringify({ worktreeLayout: { create: "node create.cjs" } }),
     );
     state.workspaceRoot = shop;
     yield* Effect.gen(function* () {

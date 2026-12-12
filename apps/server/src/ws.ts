@@ -1,5 +1,7 @@
 import {
   AgentToolsListError,
+  KANBAN_CONTROLLER_TAG,
+  KANBAN_THREAD_TAG,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -2987,15 +2989,38 @@ export const layerWsRpc = (
             ),
           );
         },
-        [ORCHESTRATION_V2_WS_METHODS.launchThread]: (input) =>
-          Effect.annotateCurrentSpan({
+        [ORCHESTRATION_V2_WS_METHODS.launchThread]: (input) => {
+          if (
+            (input.kanbanRole && input.reuseExistingThread) ||
+            (input.dispatchKanbanDraft &&
+              (!input.reuseExistingThread || !input.threadId || !input.initialMessage)) ||
+            (input.kanbanRole === "controller" &&
+              (input.runtimeMode !== "approval-required" || input.interactionMode !== "plan")) ||
+            (input.kanbanBrief &&
+              (input.kanbanRole !== "task" ||
+                input.workspaceStrategy.type !== "root" ||
+                input.initialMessage !== undefined))
+          ) {
+            return Effect.fail(
+              new OrchestrationV2ThreadLaunchError({
+                commandId: input.commandId,
+                projectId: input.projectId,
+                message: "The board role, draft and launch options are inconsistent.",
+              }),
+            );
+          }
+          return Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": input.commandId,
             "orchestration_v2.project_id": input.projectId,
           }).pipe(
             Effect.andThen(
               startup
                 .enqueueCommand(
-                  threadLaunch.resolveClientWorkspaceStrategy(input).pipe(
+                  // An explicit board checkout must never silently run in the project root.
+                  (input.kanbanRole || input.dispatchKanbanDraft
+                    ? Effect.succeed(input.workspaceStrategy)
+                    : threadLaunch.resolveClientWorkspaceStrategy(input)
+                  ).pipe(
                     Effect.tap((workspaceStrategy) =>
                       threadLaunch.checkWorktreeBase({
                         commandId: input.commandId,
@@ -3019,6 +3044,20 @@ export const layerWsRpc = (
                         runtimeMode: input.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
+                        ...(input.dispatchKanbanDraft
+                          ? { dispatchKanbanDraft: true as const }
+                          : {}),
+                        ...(input.kanbanBrief === undefined
+                          ? {}
+                          : { kanbanBrief: input.kanbanBrief }),
+                        ...(input.kanbanRole === undefined
+                          ? {}
+                          : {
+                              initialTag:
+                                input.kanbanRole === "task"
+                                  ? KANBAN_THREAD_TAG
+                                  : KANBAN_CONTROLLER_TAG,
+                            }),
                         ...(input.group === undefined ? {} : { group: input.group }),
                         ...(input.initialMessage === undefined
                           ? {}
@@ -3141,7 +3180,8 @@ export const layerWsRpc = (
                   }),
                 ),
             ),
-          ),
+          );
+        },
         [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
           Stream.unwrap(subscribeOrchestrationV2Shell(input)),
         [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>

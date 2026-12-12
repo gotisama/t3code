@@ -15,7 +15,12 @@ import {
   runRanAfter,
   usageLimitBlockedRun,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { threadIssueKeysEqual } from "@t3tools/contracts";
+import {
+  isKanbanTag,
+  KANBAN_CONTROLLER_TAG,
+  KANBAN_THREAD_TAG,
+  threadIssueKeysEqual,
+} from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -657,6 +662,27 @@ export class OrchestratorV2 extends Context.Service<OrchestratorV2, Orchestrator
 /** Run ordinals can skip values: a queued run moves past newer runs when it starts. */
 function nextRunOrdinal(projection: Pick<OrchestrationV2ThreadProjection, "runs">): number {
   return projection.runs.reduce((max, run) => Math.max(max, run.ordinal), 0) + 1;
+}
+
+function boardTaskBlocked(shell: OrchestrationV2ThreadShell) {
+  return Boolean(
+    shell.activeRunId ||
+    shell.activityRunStatus ||
+    shell.hasActionableProposedPlan ||
+    shell.pendingRuntimeRequest ||
+    shell.runningSubagentCount ||
+    shell.pendingGuestMessageCount ||
+    shell.pendingBackgroundTasks?.some(
+      (task) => task.needsUserAction || task.awaited || task.kind === "subagent",
+    ),
+  );
+}
+
+function highestOrdinalRun(runs: ReadonlyArray<OrchestrationV2Run>) {
+  return runs.reduce<OrchestrationV2Run | undefined>(
+    (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+    undefined,
+  );
 }
 
 /**
@@ -4483,6 +4509,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
       ...(group === undefined ? {} : { group }),
       ...(command.initialTag === undefined ? {} : { tags: [command.initialTag] }),
+      ...(command.initialTag === KANBAN_THREAD_TAG && command.kanbanBrief
+        ? { kanbanBrief: command.kanbanBrief }
+        : {}),
+      ...(command.initialTag !== undefined && isKanbanTag(command.initialTag)
+        ? { autoSettleDisabledAt: now, titleRenamed: true }
+        : {}),
       activeProviderThreadId: null,
       pullRequests: [],
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),
@@ -4871,6 +4903,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Thread ${command.threadId} is deleted.`,
       });
     }
+    // A project coordinator is a constrained launch, never an existing chat renamed via tags.
+    if (
+      command.type === "thread.tag.set" &&
+      command.tagged &&
+      (command.tag === KANBAN_CONTROLLER_TAG ||
+        (command.tag === KANBAN_THREAD_TAG && thread.tags?.includes(KANBAN_CONTROLLER_TAG)))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A coordinator cannot be created or converted by editing a tag.",
+      });
+    }
     if (
       command.type === "thread.pull-request.watch" &&
       command.watching &&
@@ -5088,17 +5133,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           turnItemStatuses: ["pending", "running", "waiting"],
         },
       );
-      if (
-        command.expectedLatestRunId !== undefined &&
-        projection.runs.reduce<OrchestrationV2Run | undefined>(
-          (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
-          undefined,
-        )?.id !== command.expectedLatestRunId
-      ) {
+      const latest = highestOrdinalRun(projection.runs);
+      if (command.expectedLatestRunId !== undefined && latest?.id !== command.expectedLatestRunId) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
           cause: "The thread received another run before settlement.",
+        });
+      }
+      const boardTask = command.acceptKanban
+        ? yield* projectionStore.getThreadShell(command.threadId).pipe(mapDispatchError(command))
+        : null;
+      if (
+        command.acceptKanban &&
+        (command.expectedLatestRunId === undefined ||
+          !boardTask ||
+          boardTask.status !== "completed" ||
+          boardTask.kanbanHasResult !== true ||
+          boardTask.latestRunId !== command.expectedLatestRunId ||
+          boardTaskBlocked(boardTask) ||
+          projection.thread.tags?.includes(KANBAN_CONTROLLER_TAG) ||
+          latest?.status !== "completed" ||
+          !projection.thread.tags?.includes(KANBAN_THREAD_TAG) ||
+          projection.thread.archivedAt !== null ||
+          projection.runtimeRequests.some((request) => request.status === "pending") ||
+          projection.runs.some((run) => run.status === "queued") ||
+          projection.turnItems.some(
+            (item) => item.type === "subagent" && item.origin === "app_owned",
+          ))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Only a finished board task with no outstanding work can be accepted.",
         });
       }
       const queuedMessages = yield* projectionStore
@@ -5548,6 +5615,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             settledOverride: "settled",
+            ...(command.acceptKanban && command.expectedLatestRunId !== undefined
+              ? { kanbanAcceptedRunId: command.expectedLatestRunId }
+              : {}),
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
             limitRecovery: thread.limitRecovery
@@ -5569,8 +5639,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.unsettle": {
           const alreadyPinnedActive = thread.settledOverride === "active";
+          const { kanbanAcceptedRunId: _previousAcceptance, ...reopened } = thread;
           return {
-            ...thread,
+            ...reopened,
             settledOverride: "active",
             settledAt: null,
             unsettledAt: alreadyPinnedActive
@@ -8065,6 +8136,33 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
+    if (command.kanbanExpectedRunId !== undefined) {
+      const latest = highestOrdinalRun(projection.runs);
+      const boardTask = yield* projectionStore
+        .getThreadShell(command.threadId)
+        .pipe(mapDispatchError(command));
+      if (
+        !boardTask ||
+        boardTaskBlocked(boardTask) ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.tags?.includes(KANBAN_CONTROLLER_TAG) ||
+        !projection.thread.tags?.includes(KANBAN_THREAD_TAG) ||
+        (command.kanbanExpectedProjectId !== undefined &&
+          command.kanbanExpectedProjectId !== projection.thread.projectId) ||
+        (latest?.id ?? null) !== command.kanbanExpectedRunId ||
+        (latest && projection.thread.kanbanAcceptedRunId === latest.id) ||
+        projection.runs.some((run) =>
+          ["preparing", "starting", "queued", "running", "waiting"].includes(run.status),
+        ) ||
+        projection.runtimeRequests.some((request) => request.status === "pending")
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "The board task changed before dispatch. Review its current state and try again.",
+        });
+      }
+    }
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (

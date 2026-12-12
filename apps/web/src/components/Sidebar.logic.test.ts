@@ -49,7 +49,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
-import { boardUrl, defaultBoardUrl, visibleSidebarThreads } from "../kanban";
+import { boardStage, needsBoardDecision, visibleSidebarThreads } from "../kanban";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
@@ -60,28 +60,48 @@ describe("task board", () => {
     const manual = { source: { ...source, title: "Task board", tags: ["kanban"] } };
     const tool = { source: { ...source, creationSource: "mcp" as const } };
     const work = { source: { ...source, tags: ["review", "t3-kanban"] } };
-    const all = [manual, work, tool];
+    const controller = { source: { ...source, tags: ["t3-kanban-controller"] } };
+    const all = [manual, work, controller, tool];
     expect(visibleSidebarThreads(all, false)).toEqual([manual, tool]);
     expect(visibleSidebarThreads(all, true)).toBe(all);
   });
 
-  it("derives only the server host and rejects unsafe or recursive frames", () => {
-    const app = "https://app.example";
-    expect(defaultBoardUrl("http://[::1]:3773/path?x=y")).toBe("http://[::1]:18390");
-    expect(defaultBoardUrl("https://host.example/remote")).toBe("https://host.example:18390");
-    expect(defaultBoardUrl(null)).toBe("");
-    expect(boardUrl("https://board.example", app)).toBe("https://board.example/#/board");
-    expect(boardUrl("https://board.example/#/board", app)).toBe("https://board.example/#/board");
-    expect(boardUrl("https://board.example/tasks/", app)).toBe("https://board.example/tasks/");
-    for (const invalid of [
-      app + "/kanban",
-      "javascript:void(0)",
-      "//host.example",
-      "https://name@board.example/",
-      "https://board.example/?x=y",
-      "https://board.example/#fragment",
-    ])
-      expect(boardUrl(invalid, app)).toBeNull();
+  it("includes blocked coordinators and questions from child agents in the board inbox", () => {
+    const thread = makeThreadFixture();
+    const source = {
+      ...thread.source,
+      tags: ["t3-kanban-controller"],
+      latestRunId: RunId.make("controller-failed"),
+      status: "failed" as const,
+      activeRunId: null,
+    };
+    expect(needsBoardDecision({ ...thread, source })).toBe(true);
+    expect(needsBoardDecision({ ...thread, source: { ...source, tags: [] } })).toBe(false);
+    expect(
+      needsBoardDecision({
+        ...thread,
+        pendingSubagentRequest: "approval",
+        source: { ...source, tags: ["t3-kanban"], status: "running" },
+      }),
+    ).toBe(true);
+  });
+
+  it("never confuses settlement, an outstanding decision or an earlier run with acceptance", () => {
+    const latestRunId = RunId.make("current");
+    const thread = {
+      ...makeThreadFixture().source,
+      latestRunId,
+      activeRunId: null,
+      status: "completed" as const,
+      settledOverride: "settled" as const,
+    };
+    expect(boardStage(thread)).toBe("review");
+    expect(boardStage({ ...thread, kanbanHasResult: false })).toBe("attention");
+    expect(boardStage({ ...thread, kanbanAcceptedRunId: RunId.make("previous") })).toBe("review");
+    expect(boardStage({ ...thread, kanbanAcceptedRunId: latestRunId })).toBe("done");
+    expect(boardStage({ ...thread, hasActionableProposedPlan: true })).toBe("attention");
+    expect(boardStage({ ...thread, runningSubagentCount: 1 })).toBe("running");
+    expect(boardStage({ ...thread, status: "failed" })).toBe("attention");
   });
 });
 

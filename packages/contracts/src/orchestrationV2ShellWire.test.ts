@@ -234,6 +234,25 @@ describe("compact shell wire codec", () => {
     expect(decodeHttp(plainParsed)).toEqual(snapshot);
   });
 
+  it("keeps board results and the accepted run distinct across compact shell updates", () => {
+    const previous = RunId.make("previous");
+    for (const hasResult of [false, true]) {
+      const event = {
+        kind: "thread.updated",
+        sequence: 12,
+        location: "active",
+        thread: makeFullThreadShell("thread:board", {
+          tags: ["t3-kanban"],
+          latestRunId: RunId.make("current"),
+          kanbanAcceptedRunId: previous,
+          kanbanHasResult: hasResult,
+        }),
+      } as const satisfies OrchestrationV2ShellStreamItem;
+      const wire = encodeStreamItem({ ...event, compactShell: true });
+      expect(decodeStreamItem(JSON.parse(JSON.stringify(wire)))).toEqual(event);
+    }
+  });
+
   it("round-trips shell stream items and keeps thread.patched sparse without array defaults", () => {
     const thread = makeFullThreadShell("thread:stream-1", {
       itemCount: 4,

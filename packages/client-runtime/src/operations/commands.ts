@@ -195,6 +195,8 @@ interface StartThreadBootstrap {
     readonly createdAt: string;
     /** The group the new thread starts in. */
     readonly group?: ThreadGroup;
+    readonly kanbanRole?: import("@t3tools/contracts").KanbanRole;
+    readonly saveKanbanDraft?: boolean;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -217,6 +219,8 @@ interface StartThreadBootstrap {
 }
 
 export interface StartThreadTurnInput extends ThreadCommandInput {
+  readonly kanbanExpectedRunId?: RunId | null;
+  readonly kanbanExpectedProjectId?: ProjectId;
   readonly manualContinuationOfRunId?: RunId;
   readonly message: {
     readonly messageId: MessageId;
@@ -886,7 +890,8 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
   const bootstrap = input.bootstrap?.createThread;
   const existingThread = input.bootstrap?.existingThread;
   const prepareWorktree = input.bootstrap?.prepareWorktree;
-  if (bootstrap !== undefined || prepareWorktree !== undefined) {
+  const dispatchKanbanDraft = input.kanbanExpectedRunId === null && existingThread !== undefined;
+  if (bootstrap !== undefined || prepareWorktree !== undefined || dispatchKanbanDraft) {
     const thread =
       bootstrap ??
       (existingThread !== undefined && input.modelSelection !== undefined
@@ -922,6 +927,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       creationSource: input.creationSource ?? "web",
       threadId: input.threadId,
       ...(bootstrap === undefined ? { reuseExistingThread: true } : {}),
+      ...(dispatchKanbanDraft ? { dispatchKanbanDraft: true as const } : {}),
       projectId: thread.projectId,
       title: input.titleSeed ?? thread.title,
       generateTitle: input.titleSeed !== undefined,
@@ -930,17 +936,24 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
-      initialMessage: {
-        messageId: input.message.messageId,
-        text: input.message.text,
-        ...(context ? { context } : {}),
-        attachments,
-      },
+      ...(bootstrap?.kanbanRole === undefined ? {} : { kanbanRole: bootstrap.kanbanRole }),
+      // Never put a draft in initialMessage. Older servers could start it immediately.
+      ...(bootstrap?.saveKanbanDraft
+        ? { kanbanBrief: { text: input.message.text, attachments } }
+        : {
+            initialMessage: {
+              messageId: input.message.messageId,
+              text: input.message.text,
+              ...(context ? { context } : {}),
+              attachments,
+            },
+          }),
     });
     return yield* resend ? resendAfterSocketLoss(launch, maxResends) : launch;
   }
 
-  const requestedMode = input.dispatchMode ?? "auto";
+  const requestedMode =
+    input.kanbanExpectedRunId !== undefined ? "start" : (input.dispatchMode ?? "auto");
   if (requestedMode === "start") {
     return yield* dispatchMessage(
       {
@@ -950,6 +963,12 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         creationSource: input.creationSource ?? "web",
         threadId: input.threadId,
         messageId: input.message.messageId,
+        ...(input.kanbanExpectedRunId === undefined
+          ? {}
+          : { kanbanExpectedRunId: input.kanbanExpectedRunId }),
+        ...(input.kanbanExpectedProjectId === undefined
+          ? {}
+          : { kanbanExpectedProjectId: input.kanbanExpectedProjectId }),
         ...(input.manualContinuationOfRunId === undefined
           ? {}
           : { manualContinuationOfRunId: input.manualContinuationOfRunId }),

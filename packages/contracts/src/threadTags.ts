@@ -4,6 +4,14 @@ import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const KANBAN_THREAD_TAG = "t3-kanban";
+export const KANBAN_CONTROLLER_TAG = "t3-kanban-controller";
+
+export const KanbanRole = Schema.Literals(["task", "controller"]);
+export type KanbanRole = typeof KanbanRole.Type;
+
+export function isKanbanTag(tag: string): boolean {
+  return tag === KANBAN_THREAD_TAG || tag === KANBAN_CONTROLLER_TAG;
+}
 
 /** Tags match by exact spelling and case after trimming. */
 export const ThreadTag = TrimmedNonEmptyString.check(

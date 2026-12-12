@@ -1,49 +1,76 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { KANBAN_THREAD_TAG } from "@t3tools/contracts";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
+import {
+  isKanbanTag,
+  KANBAN_CONTROLLER_TAG,
+  KANBAN_THREAD_TAG,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-
 import { useLocalStorage } from "./hooks/useLocalStorage";
 
 export function useShowKanbanThreads() {
   return useLocalStorage("t3code.kanban.showThreads", false, Schema.Boolean);
 }
 
-// Filter the sidebar and its search together. Direct links and other thread consumers stay intact.
-export function visibleSidebarThreads<T extends Pick<EnvironmentThreadShell, "source">>(
+export type BoardItem = { thread: EnvironmentThreadShell; project: EnvironmentProject | null };
+
+type Card = Pick<EnvironmentThreadShell, "source">;
+
+export function isController(thread: Card) {
+  return thread.source.tags?.includes(KANBAN_CONTROLLER_TAG) === true;
+}
+
+export function isBoardTask(thread: Card) {
+  return thread.source.tags?.includes(KANBAN_THREAD_TAG) === true && !isController(thread);
+}
+
+export function visibleSidebarThreads<T extends Card>(
   threads: readonly T[],
-  showKanbanThreads: boolean,
+  show: boolean,
 ): readonly T[] {
-  if (
-    showKanbanThreads ||
-    !threads.some((thread) => thread.source.tags?.includes(KANBAN_THREAD_TAG))
-  ) {
-    return threads;
-  }
-  return threads.filter((thread) => !thread.source.tags?.includes(KANBAN_THREAD_TAG));
+  if (show || !threads.some((thread) => thread.source.tags?.some(isKanbanTag))) return threads;
+  return threads.filter((thread) => !thread.source.tags?.some(isKanbanTag));
 }
 
-export function defaultBoardUrl(server: string | null): string {
-  if (!server) return "";
-  const url = URL.parse(server);
-  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return "";
-  url.port = "18390";
-  return url.origin;
+export const boardStages = ["todo", "running", "attention", "review", "done"] as const;
+export type BoardStage = (typeof boardStages)[number];
+
+export function cardStage(thread: EnvironmentThreadShell): BoardStage {
+  return thread.pendingSubagentRequest ? "attention" : boardStage(thread.source);
 }
 
-export function boardUrl(value: string, appOrigin: string): string | null {
-  const url = URL.parse(value);
+export function needsBoardDecision(thread: EnvironmentThreadShell) {
+  if (thread.archivedAt || thread.source.deletedAt || thread.lineage.parentThreadId) return false;
+  if (isController(thread)) return cardStage(thread) === "attention";
+  if (!isBoardTask(thread)) return false;
+  const stage = cardStage(thread);
+  return stage === "attention" || stage === "review";
+}
+
+export function boardStage(thread: OrchestrationV2ThreadShell): BoardStage {
   if (
-    !url ||
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    url.origin === appOrigin ||
-    url.username ||
-    url.password ||
-    url.search ||
-    (url.hash && url.hash !== "#/board")
-  ) {
-    return null;
-  }
-  // The board service lands on the dashboard at /, one click away from the actual board.
-  if (url.pathname === "/") url.hash = "/board";
-  return url.href;
+    thread.pendingRuntimeRequest ||
+    thread.hasActionableProposedPlan ||
+    thread.pendingGuestMessageCount ||
+    thread.pendingBackgroundTasks?.some((task) => task.needsUserAction)
+  )
+    return "attention";
+  if (
+    thread.activeRunId ||
+    thread.activityRunStatus ||
+    thread.runningSubagentCount ||
+    thread.pendingBackgroundTasks?.some((task) => task.awaited || task.kind === "subagent") ||
+    thread.status === "preparing" ||
+    thread.status === "starting" ||
+    thread.status === "running" ||
+    thread.status === "queued" ||
+    thread.status === "waiting"
+  )
+    return "running";
+  if (!thread.latestRunId) return "todo";
+  if (thread.status !== "completed" || thread.kanbanHasResult === false) return "attention";
+  return thread.kanbanAcceptedRunId === thread.latestRunId ? "done" : "review";
 }

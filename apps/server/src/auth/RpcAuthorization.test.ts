@@ -839,6 +839,43 @@ it.effect("separates host file URLs from readable attachment URLs", () =>
   }),
 );
 
+it.effect("does not allow read-only board viewers to accept a task", () =>
+  Effect.gen(function* () {
+    const method = ORCHESTRATION_V2_WS_METHODS.dispatchCommand;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof method> => tag !== method,
+      ),
+    );
+    const handled: string[] = [];
+    const handler = group.toLayerHandler(method, (command) =>
+      Effect.sync(() => {
+        handled.push(command.commandId);
+        return { sequence: 1 };
+      }),
+    );
+    const command = {
+      type: "thread.settle" as const,
+      threadId: ThreadId.make("task"),
+      expectedLatestRunId: RunId.make("current"),
+      commandId: CommandId.make("accept"),
+      acceptKanban: true as const,
+    };
+    const viewer = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handler, RpcAuthorization.layer([AuthOrchestrationReadScope]))),
+    );
+    expect(yield* viewer[method](command).pipe(Effect.flip)).toMatchObject({
+      requiredPermission: AuthOrchestrationOperateScope,
+    });
+    expect(handled).toEqual([]);
+    const operator = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handler, RpcAuthorization.layer([AuthOrchestrationOperateScope]))),
+    );
+    yield* operator[method](command);
+    expect(handled).toEqual(["accept"]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("requires provider management to send /logout through chat", () =>
   Effect.gen(function* () {
     const group = WsRpcGroup.omit(

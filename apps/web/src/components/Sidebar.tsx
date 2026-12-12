@@ -256,7 +256,7 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
-import { useShowKanbanThreads, visibleSidebarThreads } from "../kanban";
+import { needsBoardDecision, useShowKanbanThreads, visibleSidebarThreads } from "../kanban";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -1172,10 +1172,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const [showKanbanThreads] = useShowKanbanThreads();
-  const threads = visibleSidebarThreads(
-    useQuietThreadShells(isSearchingThreads),
-    showKanbanThreads,
-  );
+  const allThreads = useQuietThreadShells(isSearchingThreads);
+  const threads = visibleSidebarThreads(allThreads, showKanbanThreads);
+  const boardInboxCount = allThreads.filter(needsBoardDecision).length;
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3564,6 +3563,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             >
               <KanbanIcon aria-hidden />
               <span>{gt`Task board`}</span>
+              {boardInboxCount > 0 && (
+                <span className="ml-auto rounded-md bg-warning-surface px-1.5 text-xs font-medium text-warning tabular-nums">
+                  <span className="sr-only">{gt`Needs you`}</span>
+                  {boardInboxCount}
+                </span>
+              )}
             </SidebarMenuButton>
           </SidebarGroup>
         }

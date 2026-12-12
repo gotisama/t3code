@@ -102,6 +102,7 @@ export function withCreationProvenance(
         linkOrigin: _linkOrigin,
         delegatedFrom: _delegatedFrom,
         initialTag: _initialTag,
+        kanbanBrief: _kanbanBrief,
         initialMessage: _initialMessage,
         workflowRun: _workflowRun,
         ...rest

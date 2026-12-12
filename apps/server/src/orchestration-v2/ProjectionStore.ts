@@ -123,6 +123,7 @@ import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
+import { isKanbanTag, KANBAN_CONTROLLER_TAG, KANBAN_THREAD_TAG } from "@t3tools/contracts";
 import { readableSearchText } from "./messageSearchIndex.ts";
 import {
   isFoldableTurnItemCandidate,
@@ -1506,6 +1507,7 @@ type ShellThreadRow = {
   readonly pending_request_payload_json: string | null;
   readonly pending_secret_request_payload_json: string | null;
   readonly pending_link_request_payload_json: string | null;
+  readonly board_result: number | null;
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
@@ -2277,6 +2279,25 @@ export function threadShellFromProjection(
     // Thread detail owns message bodies. Keeping them out of shell rows makes
     // initial hydration and streaming updates independent of transcript size.
     latestVisibleMessage: null,
+    ...(projection.thread.tags?.some(isKanbanTag) && latestRun?.status === "completed"
+      ? {
+          kanbanHasResult: projection.turnItems.some(
+            (item) =>
+              item.type === "assistant_message" &&
+              item.runId === latestRun.id &&
+              !item.streaming &&
+              item.delivery !== "async" &&
+              (!item.phase || item.phase === "final_answer") &&
+              (item.text.trim().length > 0 ||
+                !!item.attachments?.length ||
+                projection.messages.some(
+                  (message) =>
+                    message.id === item.messageId &&
+                    (message.text.trim().length > 0 || message.attachments.length > 0),
+                )),
+          ),
+        }
+      : {}),
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
     hasActionableProposedPlan: projection.plans.some(
@@ -2310,6 +2331,9 @@ export function threadShellFromProjection(
     pinOrderKey: projection.thread.pinOrderKey ?? null,
     ...(projection.thread.group ? { group: projection.thread.group } : {}),
     ...(projection.thread.tags?.length ? { tags: projection.thread.tags } : {}),
+    ...(projection.thread.kanbanAcceptedRunId === undefined
+      ? {}
+      : { kanbanAcceptedRunId: projection.thread.kanbanAcceptedRunId }),
     ...(projection.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: projection.thread.toolOverrides }),
@@ -2399,6 +2423,7 @@ function isActivityRunForShell(
 }
 
 type ShellThreadState = {
+  readonly boardResult: boolean | undefined;
   readonly thread: OrchestrationV2ThreadProjection["thread"];
   readonly latestRunId: RunId | null;
   readonly latestRunStatus: OrchestrationV2ShellThreadStatus;
@@ -2602,6 +2627,7 @@ function shellFromState(input: {
     pendingRuntimeRequest: input.state.pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(input.state.thread.guestShare),
     latestVisibleMessage: null,
+    ...(input.state.boardResult === undefined ? {} : { kanbanHasResult: input.state.boardResult }),
     latestUserMessageAt: input.state.latestUserMessageAt,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
@@ -2628,6 +2654,9 @@ function shellFromState(input: {
     pinOrderKey: input.state.thread.pinOrderKey ?? null,
     ...(input.state.thread.group ? { group: input.state.thread.group } : {}),
     ...(input.state.thread.tags?.length ? { tags: input.state.thread.tags } : {}),
+    ...(input.state.thread.kanbanAcceptedRunId === undefined
+      ? {}
+      : { kanbanAcceptedRunId: input.state.thread.kanbanAcceptedRunId }),
     ...(input.state.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: input.state.thread.toolOverrides }),
@@ -10604,6 +10633,30 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               END AS forked_from_run_source_thread_id,
               json_extract(t.payload_json, '$.worktreePath') AS worktree_path,
               presented.run_id AS latest_run_id,
+              -- A provider can finish after a denial without returning an answer. Keep message
+              -- bodies out of the shell and only check the latest run of a tagged board thread.
+              CASE WHEN presented.status = 'completed' AND EXISTS (
+                SELECT 1 FROM json_each(t.payload_json, '$.tags')
+                WHERE value IN (${KANBAN_THREAD_TAG}, ${KANBAN_CONTROLLER_TAG})
+              ) THEN EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_turn_items answer
+                WHERE answer.thread_id = t.thread_id AND answer.run_id = presented.run_id
+                  AND answer.type = 'assistant_message'
+                  AND json_extract(answer.payload_json, '$.streaming') IS NOT 1
+                  AND json_extract(answer.payload_json, '$.delivery') IS NOT 'async'
+                  AND COALESCE(json_extract(answer.payload_json, '$.phase'), 'final_answer') = 'final_answer'
+                  AND (
+                    length(trim(json_extract(answer.payload_json, '$.text'), char(9,10,13,32))) > 0
+                    OR json_array_length(answer.payload_json, '$.attachments') > 0
+                    OR EXISTS (
+                      SELECT 1 FROM orchestration_v2_projection_messages msg
+                      WHERE msg.message_id = json_extract(answer.payload_json,'$.messageId')
+                        AND msg.thread_id = t.thread_id AND msg.run_id = presented.run_id
+                        AND (length(trim(json_extract(msg.payload_json,'$.text'),char(9,10,13,32))) > 0
+                          OR json_array_length(msg.payload_json,'$.attachments') > 0)
+                    )
+                  )
+              ) END AS board_result,
               presented.status AS latest_run_status,
               presented.requested_at AS latest_run_requested_at,
               json_extract(presented.payload_json, '$.startedAt') AS latest_run_started_at,
@@ -11545,6 +11598,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             row.last_error,
           ),
           pendingRuntimeRequest,
+          boardResult: row.board_result === null ? undefined : row.board_result === 1,
           latestUserMessageAt:
             row.latest_user_message_at === null
               ? null

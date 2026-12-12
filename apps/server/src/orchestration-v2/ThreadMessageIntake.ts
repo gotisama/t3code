@@ -300,8 +300,9 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
   input: ThreadLaunch.ThreadLaunchInput,
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
-  yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
-  if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
+  const message = input.initialMessage ?? input.kanbanBrief;
+  yield* AttachmentClaims.validateAttachmentLimits(message?.attachments ?? []);
+  if (!message?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
     return yield* launches.launch(input);
   }
   if (input.threadId === undefined) {
@@ -311,31 +312,35 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
   }
   const claimed = yield* AttachmentClaims.claimPendingAttachments({
     threadId: input.threadId,
-    attachments: input.initialMessage.attachments,
+    attachments: message.attachments,
   });
   return yield* launches
     .launch({
       ...input,
-      initialMessage: {
-        ...input.initialMessage,
-        attachments: claimed.attachments,
-        ...(input.initialMessage.context
-          ? {
-              context: remapComposerContextAttachments(
-                input.initialMessage.context,
-                input.initialMessage.attachments,
-                claimed.attachments,
-              ),
-            }
-          : {}),
-      },
+      ...(input.initialMessage === undefined
+        ? { kanbanBrief: { text: message.text, attachments: claimed.attachments } }
+        : {
+            initialMessage: {
+              ...input.initialMessage,
+              attachments: claimed.attachments,
+              ...(input.initialMessage.context
+                ? {
+                    context: remapComposerContextAttachments(
+                      input.initialMessage.context,
+                      input.initialMessage.attachments,
+                      claimed.attachments,
+                    ),
+                  }
+                : {}),
+            },
+          }),
     })
     .pipe(
       Effect.tap((result) =>
-        releaseUnusedClaims(
-          claimed.claimedPaths,
-          result.projection.messages.flatMap((message) => message.attachments),
-        ),
+        releaseUnusedClaims(claimed.claimedPaths, [
+          ...(result.projection.thread.kanbanBrief?.attachments ?? []),
+          ...result.projection.messages.flatMap((entry) => entry.attachments),
+        ]),
       ),
       Effect.tapError((error) => {
         if (error._tag === "ThreadManagementProviderInstanceDisabledError") {

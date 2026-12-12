@@ -77,11 +77,8 @@ const menuItem = (name: string) => page.getByRole("menuitem", { name, exact: tru
 
 it("keeps board work out of the sidebar and search until the user opts in", async () => {
   const work = { ...threadWithHistory("search-board", 1), tags: ["t3-kanban"] };
-  // A same-origin frame is refused, so the fixture never contacts a real board.
-  localStorage.setItem("t3code.kanban.url", JSON.stringify(window.location.origin));
   using _storage = {
     [Symbol.dispose]() {
-      localStorage.removeItem("t3code.kanban.url");
       localStorage.removeItem("t3code.kanban.showThreads");
     },
   };
@@ -91,9 +88,11 @@ it("keeps board work out of the sidebar and search until the user opts in", asyn
   await expect.element(page.getByText(work.title, { exact: true })).not.toBeInTheDocument();
   await userEvent.fill(search, "search-");
   await expect.element(results.getByRole("option")).toHaveLength(2);
-  await page.getByRole("button", { name: "Task board" }).click();
+  await page.getByRole("button", { name: /^Task board/ }).click();
   await expect.element(page.getByRole("heading", { name: "Task board" })).toBeVisible();
   expect(router.state.location.pathname).toBe("/kanban");
+  await expect.element(page.getByRole("textbox", { name: "Task or message" })).toBeVisible();
+  expect(document.querySelector("iframe")).toBeNull();
   await page.getByRole("button", { name: "Board settings" }).first().click();
   const toggle = page.getByRole("switch", { name: "Show board threads in sidebar" });
   await expect.element(toggle).not.toBeChecked();

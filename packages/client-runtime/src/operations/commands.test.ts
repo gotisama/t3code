@@ -254,6 +254,77 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
+  it.effect(
+    "stores a board brief without a message and dispatches it only on the explicit launch",
+    () =>
+      Effect.gen(function* () {
+        const launches: OrchestrationV2ThreadLaunchInput[] = [];
+        const commands: OrchestrationV2Command[] = [];
+        const supervisor = yield* makeSupervisor({ commands, projects: [], launches });
+        const projectId = ProjectId.make("target");
+        const modelSelection = v2Projection.thread.modelSelection;
+        const common = {
+          threadId: v2ThreadId,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          modelSelection,
+          message: {
+            role: "user",
+            messageId: MessageId.make("message"),
+            text: "Work only after dispatch",
+            attachments: [],
+          },
+        } as const;
+        yield* startThreadTurn({
+          ...common,
+          commandId: CommandId.make("save"),
+          bootstrap: {
+            createThread: {
+              projectId,
+              title: "Saved task",
+              modelSelection,
+              runtimeMode: common.runtimeMode,
+              interactionMode: common.interactionMode,
+              createdAt: "2026-12-12T00:00:00.000Z",
+              branch: null,
+              worktreePath: null,
+              kanbanRole: "task",
+              saveKanbanDraft: true,
+            },
+          },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        expect(launches).toHaveLength(1);
+        expect(launches[0]).toMatchObject({
+          projectId,
+          kanbanRole: "task",
+          kanbanBrief: { text: common.message.text, attachments: [] },
+          workspaceStrategy: { type: "root" },
+        });
+        expect(launches[0]?.initialMessage).toBeUndefined();
+        yield* startThreadTurn({
+          ...common,
+          commandId: CommandId.make("dispatch"),
+          kanbanExpectedProjectId: projectId,
+          kanbanExpectedRunId: null,
+          bootstrap: {
+            existingThread: { projectId, title: "Saved task" },
+            prepareWorktree: { projectCwd: "/project", baseBranch: "HEAD", requireWorktree: true },
+          },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        expect(commands).toEqual([]);
+        expect(launches).toHaveLength(2);
+        expect(launches[1]).toMatchObject({
+          threadId: v2ThreadId,
+          projectId,
+          reuseExistingThread: true,
+          dispatchKanbanDraft: true,
+          initialMessage: { text: common.message.text },
+          workspaceStrategy: { type: "worktree", baseRef: "HEAD" },
+        });
+        expect(launches[1]?.kanbanBrief).toBeUndefined();
+      }).pipe(Effect.provide(layerTestRandom)),
+  );
+
   it.effect("preserves an existing worktree and branch during first-message launch", () =>
     Effect.gen(function* () {
       const launches: OrchestrationV2ThreadLaunchInput[] = [];

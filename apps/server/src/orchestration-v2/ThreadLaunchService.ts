@@ -119,6 +119,8 @@ export interface ThreadLaunchInput {
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
   readonly initialTag?: ThreadTag;
+  readonly kanbanBrief?: import("@t3tools/contracts").KanbanBrief;
+  readonly dispatchKanbanDraft?: true;
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
   readonly initialMessage?: ThreadLaunchInitialMessage;
   readonly importedNativeThread?: {
@@ -1586,7 +1588,9 @@ const make = Effect.gen(function* () {
       }
 
       const workspaceStrategy: ThreadLaunchWorkspaceStrategy =
-        input.workspaceStrategy.type === "root" && Option.isNone(launchReceipt)
+        !input.kanbanBrief &&
+        input.workspaceStrategy.type === "root" &&
+        Option.isNone(launchReceipt)
           ? Option.match(
               yield* managedFolders
                 .folderForThread({
@@ -1652,6 +1656,7 @@ const make = Effect.gen(function* () {
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
               ...(input.group === undefined ? {} : { group: input.group }),
               ...(input.initialTag === undefined ? {} : { initialTag: input.initialTag }),
+              ...(input.kanbanBrief === undefined ? {} : { kanbanBrief: input.kanbanBrief }),
               ...(input.importedNativeThread === undefined
                 ? {}
                 : { importedNativeThread: input.importedNativeThread }),
@@ -1699,6 +1704,9 @@ const make = Effect.gen(function* () {
               type: "message.dispatch",
               commandId: messageCommandId,
               threadId,
+              ...(input.dispatchKanbanDraft
+                ? { kanbanExpectedRunId: null, kanbanExpectedProjectId: input.projectId }
+                : {}),
               modelSelection: input.modelSelection,
               dispatchMode: { type: "defer_start", workspaceStrategy },
               createdBy: input.createdBy,
@@ -1742,7 +1750,10 @@ const make = Effect.gen(function* () {
         Option.isSome(launchReceipt) &&
         workspaceStrategy.type === "worktree" &&
         committedThread.worktreePath === null;
-      const shouldSchedule = runId !== null || Option.isNone(launchReceipt) || resumesEmptyWorktree;
+      // Saving a card must never check out code, provision a folder or run project setup.
+      const shouldSchedule =
+        !input.kanbanBrief &&
+        (runId !== null || Option.isNone(launchReceipt) || resumesEmptyWorktree);
       if (shouldSchedule && (yield* reservePreparation(input.commandId))) {
         yield* Effect.gen(function* () {
           // An overlapping retry may have bound a worktree and released the reservation
