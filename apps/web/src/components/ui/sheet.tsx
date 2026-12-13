@@ -63,6 +63,7 @@ function SheetPopup({
   children,
   showCloseButton = true,
   keepMounted = false,
+  size = "default",
   transitionDurationMs,
   side = "right",
   variant = "default",
@@ -71,6 +72,7 @@ function SheetPopup({
 }: SheetPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   keepMounted?: boolean;
+  size?: "default" | "reading";
   transitionDurationMs?: number;
   side?: "right" | "left" | "top" | "bottom";
   variant?: "default" | "inset";
@@ -85,14 +87,18 @@ function SheetPopup({
   return (
     <SheetPortal keepMounted={keepMounted}>
       <SheetBackdrop
-        className={
-          instant
-            ? "transition-none! data-ending-style:opacity-100! data-starting-style:opacity-100!"
-            : undefined
-        }
+        className={cn(
+          size === "reading" && "z-50",
+          instant &&
+            "transition-none! data-ending-style:opacity-100! data-starting-style:opacity-100!",
+        )}
         style={transitionStyle}
       />
-      <SheetViewport side={side} variant={variant}>
+      <SheetViewport
+        side={side}
+        variant={variant}
+        className={size === "reading" ? "z-50" : undefined}
+      >
         <SheetPrimitive.Popup
           className={cn(
             "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-popover not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 transition-[opacity,translate] duration-200 ease-in-out will-change-transform before:pointer-events-none before:absolute before:inset-0 before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 max-sm:before:hidden dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
@@ -104,6 +110,7 @@ function SheetPopup({
               "data-ending-style:-translate-x-8 data-starting-style:-translate-x-8 w-[calc(100%-(--spacing(12)))] max-w-md border-e",
             side === "right" &&
               "col-start-2 w-[calc(100%-(--spacing(12)))] max-w-md border-s data-ending-style:translate-x-8 data-starting-style:translate-x-8",
+            size === "reading" && "w-full max-w-2xl pt-safe pb-safe max-sm:border-0",
             variant === "inset" &&
               "before:hidden sm:rounded-2xl sm:border sm:before:rounded-[calc(var(--radius-2xl)-1px)] sm:**:data-[slot=sheet-footer]:rounded-b-[calc(var(--radius-2xl)-1px)]",
             instant &&
@@ -119,7 +126,10 @@ function SheetPopup({
           {showCloseButton && (
             <SheetPrimitive.Close
               aria-label={gt({ context: "button, closes the panel" })`Close`}
-              className="absolute end-2 top-2"
+              className={cn(
+                "absolute end-2 top-2",
+                size === "reading" && "top-[calc(env(safe-area-inset-top)+--spacing(2))]",
+              )}
               render={<Button size="icon" variant="ghost" />}
             >
               <XIcon />

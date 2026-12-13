@@ -242,6 +242,7 @@ export const make = Effect.gen(function* () {
       requiredWorktreeBootstrap: true,
       threadSettlement: true,
       nativeKanban: true,
+      kanbanDraftEditing: true,
       nativeMessenger: true,
       threadAutoSettlement: true,
       storageCleanup: true,

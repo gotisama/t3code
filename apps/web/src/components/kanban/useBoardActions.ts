@@ -25,7 +25,7 @@ import { m } from "../../i18n/messages";
 import { toastManager } from "../ui/toast";
 import { newMessageId, newThreadId, randomUUID } from "../../lib/utils";
 import { readEnvironment, useEnvironment } from "../../state/environments";
-import { useEnvironmentScope } from "../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -42,15 +42,19 @@ const commandId = () => CommandId.make(randomUUID());
 const mode = "approval-required";
 export function useBoardAccess(environmentId: EnvironmentId) {
   const gt = useGT();
-  const supported =
-    useEnvironment(environmentId)?.serverConfig?.environment.capabilities.nativeKanban === true;
+  const capabilities = useEnvironment(environmentId)?.serverConfig?.environment.capabilities;
+  const supported = capabilities?.nativeKanban === true;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const problem = !supported
     ? gt`Connect to a server with native board support.`
     : !canOperate
       ? gt`This connection is read-only.`
       : null;
-  return { allowed: !problem, problem };
+  return {
+    allowed: !problem,
+    problem,
+    canEditDraft: !problem && capabilities?.kanbanDraftEditing === true,
+  };
 }
 
 export function useBoardActions() {
@@ -81,6 +85,10 @@ export function useBoardActions() {
 
   async function run<A>(environmentId: EnvironmentId, action: () => Promise<A | null>) {
     if (pending.current) return null;
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+      toastManager.add({ type: "error", title: gt`This connection is read-only.` });
+      return null;
+    }
     // An older server can otherwise treat a saved draft as an ordinary immediate launch.
     if (
       readEnvironment(environmentId)?.serverConfig?.environment.capabilities.nativeKanban !== true
@@ -193,7 +201,10 @@ export function useBoardActions() {
     });
   }
 
-  function change(thread: EnvironmentThreadShell, action: "accept" | "reopen" | "add" | "remove") {
+  function change(
+    thread: EnvironmentThreadShell,
+    action: "accept" | "reopen" | "add" | "remove" | "archive",
+  ) {
     return run<ThreadId>(thread.environmentId, async () => {
       const { environmentId, id: threadId, source } = thread;
       const base = { threadId, commandId: commandId() };
@@ -201,26 +212,56 @@ export function useBoardActions() {
       const result = await dispatch({
         environmentId,
         input:
-          action === "accept"
-            ? {
-                ...base,
-                type: "thread.settle",
-                expectedLatestRunId: source.latestRunId!,
-                acceptKanban: true,
-              }
-            : action === "reopen"
-              ? { ...base, type: "thread.unsettle", reason: "user" }
-              : {
+          action === "archive"
+            ? { ...base, type: "thread.archive" }
+            : action === "accept"
+              ? {
                   ...base,
-                  type: "thread.tag.set",
-                  tag: KANBAN_THREAD_TAG,
-                  tagged: action === "add",
-                },
+                  type: "thread.settle",
+                  expectedLatestRunId: source.latestRunId!,
+                  acceptKanban: true,
+                }
+              : action === "reopen"
+                ? { ...base, type: "thread.unsettle", reason: "user" }
+                : {
+                    ...base,
+                    type: "thread.tag.set",
+                    tag: KANBAN_THREAD_TAG,
+                    tagged: action === "add",
+                  },
       });
       return confirmed(result, threadId);
     });
   }
 
-  return { busy, create, send, change };
+  function edit(thread: EnvironmentThreadShell, expectedText: string, text: string) {
+    return run(thread.environmentId, async () => {
+      const { environmentId, id: threadId } = thread;
+      if (
+        !readEnvironment(environmentId)?.serverConfig?.environment.capabilities.kanbanDraftEditing
+      )
+        return null;
+      return confirmed(
+        await dispatch({
+          environmentId,
+          input: {
+            type: "thread.metadata.update",
+            commandId: commandId(),
+            threadId,
+            expectedEmpty: true,
+            kanbanEdit: {
+              projectId: thread.projectId,
+              expectedTitle: thread.title,
+              expectedText,
+              text,
+            },
+          },
+        }),
+        threadId,
+      );
+    });
+  }
+
+  return { busy, create, send, change, edit };
 }
 export type BoardActions = ReturnType<typeof useBoardActions>;

@@ -4,6 +4,8 @@ import { useGT } from "gt-react";
 import { ArrowUpIcon, AtSignIcon, CheckIcon, CornerUpLeftIcon, XIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
+import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { cn } from "../../lib/utils";
 import { useChatImages, type ChatImageDraft } from "../chat/ProjectFields";
 import { Button } from "../ui/button";
@@ -51,6 +53,7 @@ export function Composer({
   version: number;
 }) {
   const gt = useGT();
+  const keyboardOpen = useSoftwareKeyboardOpen();
   const localInput = useRef<HTMLTextAreaElement>(null);
   const input = inputRef ?? localInput;
   const images = useChatImages(disabled, 6, {
@@ -115,14 +118,15 @@ export function Composer({
       })
     ) {
       setDraft({ text: "", version });
-      input.current?.focus();
+      if (keyboardOpen) input.current?.blur();
+      else input.current?.focus();
     }
   }
   return (
-    <div className="relative mx-auto w-full max-w-4xl px-3 pb-3 @2xl:px-6 @2xl:pb-5">
+    <div className="relative mx-auto w-full max-w-(--chat-content-max-width) px-3 pb-3 @2xl:px-6 @2xl:pb-5">
       {!!options.length && (
         <div
-          className="absolute bottom-full left-3 z-10 mb-1 w-72 max-w-5/6 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+          className="absolute bottom-full left-3 z-10 mb-1 max-h-[40dvh] w-72 max-w-5/6 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
           role="listbox"
           aria-label={gt`Mention`}
         >
@@ -154,177 +158,188 @@ export function Composer({
           ))}
         </div>
       )}
-      <div className="rounded-2xl border border-border/90 bg-background shadow-xs transition-shadow focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring/10 dark:bg-muted/25">
-        {changed && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl bg-warning-surface px-3 py-2 text-xs text-warning"
-          >
-            {gt`Members or settings changed. Review the recipients.`}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDraft({ text, version, images: draft.images ?? [] })}
-            >{gt`Keep draft`}</Button>
-          </div>
-        )}
-        {reply && (
-          <div className="mx-2 mt-2 flex min-w-0 items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs text-muted-foreground">
-            <CornerUpLeftIcon className="size-3.5 shrink-0" />
-            <span className="max-w-24 truncate font-medium text-foreground">
-              {reply.authorName || gt`You`}
-            </span>
-            <span className="min-w-0 flex-1 truncate">{reply.text || gt`Image`}</span>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Cancel reply`}
-              onClick={() => setDraft({ ...draft, reply: undefined })}
-            >
-              <XIcon />
-            </Button>
-          </div>
-        )}
-        {!!invited.length && (
-          <div className="mx-2 mt-2 flex min-w-0 items-center gap-1.5 rounded-lg bg-info/10 px-2 py-1.5 text-xs text-info">
-            <span className="min-w-0 flex-1 truncate">
-              {draft.coordinate
-                ? gt`Assign within ${{ names }}`
-                : gt`Also sharing with ${{ names }}`}
-            </span>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Cancel invitation`}
-              onClick={() => setDraft({ ...draft, consultants: [], coordinate: false })}
-            >
-              <XIcon />
-            </Button>
-          </div>
-        )}
-        {canOrder && (
-          <div className="mx-2 mt-2 flex min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/60 px-2 py-1 text-xs">
-            <span className="min-w-20 flex-1 text-muted-foreground wrap-anywhere">
-              {order || gt`Reply in parallel`}
-            </span>
-            <Button
-              size="sm"
-              variant={order ? "secondary" : "ghost"}
-              disabled={disabled}
-              aria-pressed={!!order}
-              onClick={() => setDraft({ ...draft, ordered: !order })}
-            >
-              {order && <CheckIcon />}
-              {gt`Follow mention order`}
-            </Button>
-          </div>
-        )}
-        {images.thumbnails}
-        <div className="max-h-52 overflow-auto px-1 pt-1">
-          <Textarea
-            unstyled
-            ref={input}
-            rows={2}
-            disabled={disabled}
-            maxLength={60000}
-            aria-label={gt`Write a message`}
-            placeholder={group ? gt`Message the group or @ an assistant` : gt`Message ${{ name }}`}
-            value={text}
-            onChange={(e) => {
-              const value = e.target.value;
-              const end = e.target.selectionStart;
-              const match = /(?:^|[\s,，。!！?？;；:(：（、])([@＠][\p{L}\p{N}_-]*)$/u.exec(
-                value.slice(0, end),
-              );
-              setDraft({
-                ...draft,
-                text: value,
-                ...(draft.ordered && addresses(value).length < 2 ? { ordered: false } : {}),
-                ...(!changed ? { version } : {}),
-              });
-              setMenu(group && match ? { start: end - match[1]!.length, end, index: 0 } : null);
-            }}
-            onPointerDown={() => setMenu(null)}
-            onBlur={(e) => {
-              if (!e.relatedTarget?.closest('[role="option"]')) setMenu(null);
-            }}
-            onPaste={(e) => {
-              if (e.clipboardData.files.length > 0) {
-                e.preventDefault();
-                void images.attach(e.clipboardData.files);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (menu && e.key === "Escape") {
-                e.preventDefault();
-                setMenu(null);
-                return;
-              }
-              if (menu && options.length > 0 && !e.shiftKey) {
-                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setMenu({
-                    ...menu,
-                    index:
-                      (menu.index + (e.key === "ArrowDown" ? 1 : -1) + options.length) %
-                      options.length,
+      <ComposerSurface.Shell>
+        <ComposerSurface.Host>
+          <div className={composerMainSurfaceClassName()}>
+            {changed && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl bg-warning-surface px-3 py-2 text-xs text-warning"
+              >
+                {gt`Members or settings changed. Review the recipients.`}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDraft({ text, version, images: draft.images ?? [] })}
+                >{gt`Keep draft`}</Button>
+              </div>
+            )}
+            {reply && (
+              <div className="mx-2 mt-2 flex min-w-0 items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs text-muted-foreground">
+                <CornerUpLeftIcon className="size-3.5 shrink-0" />
+                <span className="max-w-24 truncate font-medium text-foreground">
+                  {reply.authorName || gt`You`}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{reply.text || gt`Image`}</span>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Cancel reply`}
+                  onClick={() => setDraft({ ...draft, reply: undefined })}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            )}
+            {!!invited.length && (
+              <div className="mx-2 mt-2 flex min-w-0 items-center gap-1.5 rounded-lg bg-info/10 px-2 py-1.5 text-xs text-info">
+                <span className="min-w-0 flex-1 truncate">
+                  {draft.coordinate
+                    ? gt`Assign within ${{ names }}`
+                    : gt`Also sharing with ${{ names }}`}
+                </span>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Cancel invitation`}
+                  onClick={() => setDraft({ ...draft, consultants: [], coordinate: false })}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            )}
+            {canOrder && (
+              <div className="mx-2 mt-2 flex min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/60 px-2 py-1 text-xs">
+                <span className="min-w-20 flex-1 text-muted-foreground wrap-anywhere">
+                  {order || gt`Reply in parallel`}
+                </span>
+                <Button
+                  size="sm"
+                  variant={order ? "secondary" : "ghost"}
+                  disabled={disabled}
+                  aria-pressed={!!order}
+                  onClick={() => setDraft({ ...draft, ordered: !order })}
+                >
+                  {order && <CheckIcon />}
+                  {gt`Follow mention order`}
+                </Button>
+              </div>
+            )}
+            {images.thumbnails}
+            <div className="max-h-[min(--spacing(52),32dvh)] overflow-auto px-1 pt-1 text-base sm:text-sm">
+              <Textarea
+                unstyled
+                ref={input}
+                rows={1}
+                className="block [&>textarea]:block [&>textarea]:resize-none"
+                disabled={disabled}
+                maxLength={60000}
+                aria-label={gt`Write a message`}
+                placeholder={
+                  group ? gt`Message the group or @ an assistant` : gt`Message ${{ name }}`
+                }
+                value={text}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  const end = e.target.selectionStart;
+                  const match = /(?:^|[\s,，。!！?？;；:(：（、])([@＠][\p{L}\p{N}_-]*)$/u.exec(
+                    value.slice(0, end),
+                  );
+                  setDraft({
+                    ...draft,
+                    text: value,
+                    ...(draft.ordered && addresses(value).length < 2 ? { ordered: false } : {}),
+                    ...(!changed ? { version } : {}),
                   });
-                  return;
-                }
-                if (e.key === "Enter" || e.key === "Tab") {
-                  e.preventDefault();
-                  mention(options[menu.index]!.name);
-                  return;
-                }
-              }
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 items-center gap-1 px-2 pb-2">
-          {images.attachButton}
-          {!group && !!colleagues.length && !reply && (
-            <Invite
-              name={name}
-              choices={colleagues}
-              selection={invited}
-              disabled={disabled}
-              coordinate={!!draft.coordinate}
-              change={(consultants, coordinate) => setDraft({ ...draft, consultants, coordinate })}
-            />
-          )}
-          {group && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={gt`Mention`}
-              disabled={disabled}
-              onClick={() => {
-                const start = input.current?.selectionStart ?? text.length;
-                input.current?.focus();
-                setMenu(menu ? null : { start, end: start, index: 0 });
-              }}
-            >
-              <AtSignIcon />
-            </Button>
-          )}
-          <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {canOrder ? null : controls}
+                  setMenu(group && match ? { start: end - match[1]!.length, end, index: 0 } : null);
+                }}
+                onPointerDown={() => setMenu(null)}
+                onBlur={(e) => {
+                  if (!e.relatedTarget?.closest('[role="option"]')) setMenu(null);
+                }}
+                onPaste={(e) => {
+                  if (e.clipboardData.files.length > 0) {
+                    e.preventDefault();
+                    void images.attach(e.clipboardData.files);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (menu && e.key === "Escape") {
+                    e.preventDefault();
+                    setMenu(null);
+                    return;
+                  }
+                  if (menu && options.length > 0 && !e.shiftKey) {
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setMenu({
+                        ...menu,
+                        index:
+                          (menu.index + (e.key === "ArrowDown" ? 1 : -1) + options.length) %
+                          options.length,
+                      });
+                      return;
+                    }
+                    if (e.key === "Enter" || e.key === "Tab") {
+                      e.preventDefault();
+                      mention(options[menu.index]!.name);
+                      return;
+                    }
+                  }
+                  if (e.key === "Enter" && !e.shiftKey && !keyboardOpen) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-1 px-2 pb-2">
+              {images.attachButton}
+              {!group && !!colleagues.length && !reply && (
+                <Invite
+                  name={name}
+                  choices={colleagues}
+                  selection={invited}
+                  disabled={disabled}
+                  coordinate={!!draft.coordinate}
+                  change={(consultants, coordinate) =>
+                    setDraft({ ...draft, consultants, coordinate })
+                  }
+                />
+              )}
+              {group && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={gt`Mention`}
+                  disabled={disabled}
+                  onClick={() => {
+                    const start = input.current?.selectionStart ?? text.length;
+                    input.current?.focus();
+                    setMenu(menu ? null : { start, end: start, index: 0 });
+                  }}
+                >
+                  <AtSignIcon />
+                </Button>
+              )}
+              <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                {canOrder ? null : controls}
+              </div>
+              <button
+                type="button"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
+                onPointerDown={(event) => event.preventDefault()}
+                disabled={!valid}
+                onClick={() => void send()}
+                aria-label={gt`Send`}
+              >
+                <ArrowUpIcon className="size-4" />
+              </button>
+            </div>
           </div>
-          <Button
-            size="icon-sm"
-            disabled={!valid}
-            onClick={() => void send()}
-            aria-label={gt`Send`}
-          >
-            <ArrowUpIcon />
-          </Button>
-        </div>
-      </div>
+        </ComposerSurface.Host>
+      </ComposerSurface.Shell>
     </div>
   );
 }

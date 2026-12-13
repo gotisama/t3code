@@ -23735,5 +23735,18 @@
   "255d129c3f8914b0": "Étape ignorée car un assistant précédent n’a pas renvoyé de résultat.",
   "798327c41c5a69b1": "Voir la session d’origine",
   "fa2cf4d600a775fc": ["Après ", ["names"]],
-  "0b5c328fb385b429": "Répartir entre tous"
+  "0b5c328fb385b429": "Répartir entre tous",
+  "5ab64f8f5ef464a3": "Rechercher des tâches",
+  "8acd09c2c95e4e6d": "Rechercher par tâche, projet ou modèle",
+  "3d9aa8f2743dc9b3": "Enregistrer un brouillon sans lancer d’agent.",
+  "63c3b5ef0859c424": "Lancer le travail dans le projet sélectionné.",
+  "feb84641693739e2": "Aucune tâche ne correspond à ces filtres.",
+  "4bfe36f21e51baa3": "Détails de la tâche",
+  "98cb48d61bd2ba59": "Modifications enregistrées",
+  "b36902211910954c": "Cette tâche a été modifiée sur un autre appareil. Copiez vos modifications avant de la rouvrir.",
+  "8bcb2174415df170": "Résultat",
+  "80bf44187a893984": "Dernière mise à jour",
+  "db3cfcd1024d74b6": ["Durée : ", ["seconds"], " s"],
+  "0ad6e26fba455611": "Fichiers modifiés",
+  "c6f40dc8fb84f5f5": ["Code de sortie : ", ["code"]]
 }

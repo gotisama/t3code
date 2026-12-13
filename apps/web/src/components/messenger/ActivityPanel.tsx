@@ -10,6 +10,8 @@ import { useGT } from "gt-react";
 import { ActivityIcon, CheckIcon, CircleAlertIcon, SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
+import { isElectron } from "../../env";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -142,11 +144,11 @@ export function ActivityPanel({
       data-chat-activity=""
       aria-label={gt`Assistant activity`}
       className={cn(
-        "min-h-0 w-full shrink-0 flex-col border-l bg-muted/10 @5xl/inbox:w-72",
+        "min-h-0 w-full shrink-0 flex-col @5xl/inbox:w-72 @5xl/inbox:border-l",
         className,
       )}
     >
-      <div className="flex min-h-16 shrink-0 items-center gap-2 border-b px-4">
+      <WorkspacePageHeader electron={isElectron} className="gap-2 bg-background @5xl/inbox:px-3!">
         <ActivityIcon className="size-4 text-muted-foreground" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{gt`Assistant activity`}</h2>
         <Button
@@ -161,7 +163,7 @@ export function ActivityPanel({
         <Button variant="ghost" size="icon-sm" aria-label={gt`Close`} onClick={close}>
           <XIcon />
         </Button>
-      </div>
+      </WorkspacePageHeader>
       {search !== null && (
         <div className="px-3 pt-3">
           <Input

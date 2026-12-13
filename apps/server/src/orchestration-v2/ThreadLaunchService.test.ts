@@ -1995,20 +1995,55 @@ it.effect("persists a board brief with images without running setup or work unti
       })
       .pipe(Effect.result);
     assert.isTrue(Result.isFailure(promote));
-    const dispatch = (id: string) =>
+    const edit = (id: string, expectedText: string, expectedTitle: string) =>
+      threads.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(id),
+        threadId,
+        expectedEmpty: true,
+        kanbanEdit: {
+          projectId: card.projectId,
+          expectedText,
+          expectedTitle,
+          text: "Check on mobile\nUse the original image.",
+        },
+      });
+    yield* edit("board:edit", brief.text, replayed.projection.thread.title);
+    const revised = yield* threads.getThreadProjection(threadId);
+    const updatedBrief = revised.thread.kanbanBrief;
+    assert.ok(updatedBrief);
+    assert.equal(updatedBrief.text, "Check on mobile\nUse the original image.");
+    assert.equal(revised.thread.title, "Check on mobile");
+    assert.deepEqual(updatedBrief.attachments, brief.attachments);
+    assert.lengthOf(revised.runs, 0);
+    assert.lengthOf(revised.messages, 0);
+    assert.isTrue(
+      Result.isFailure(
+        yield* edit("board:stale", brief.text, revised.thread.title).pipe(Effect.result),
+      ),
+    );
+    const dispatch = (id: string, initialMessage = updatedBrief) =>
       ThreadMessageIntake.launchThread({
         ...launchInput({ command: id, thread: threadId }),
         reuseExistingThread: true,
         dispatchKanbanDraft: true,
-        initialMessage: brief,
+        initialMessage,
       });
+    assert.isTrue(
+      Result.isFailure(yield* dispatch("board:dispatch-stale", brief).pipe(Effect.result)),
+    );
     yield* dispatch("board:dispatch-brief");
     yield* dispatch("board:dispatch-brief");
     assert.isTrue(Result.isFailure(yield* dispatch("board:send-again").pipe(Effect.result)));
     const sent = yield* threads.getThreadProjection(threadId);
     assert.lengthOf(sent.runs, 1);
-    assert.equal(sent.messages[0]?.text, brief.text);
+    assert.equal(sent.messages[0]?.text, updatedBrief.text);
     assert.deepEqual(sent.messages[0]?.attachments, brief.attachments);
+    assert.isTrue(
+      Result.isFailure(
+        yield* edit("board:too-late", updatedBrief.text, sent.thread.title).pipe(Effect.result),
+      ),
+    );
   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerFiles)));
 });
 

@@ -17,6 +17,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerLabel,
   outlined = false,
   iconOnly = false,
+  closeOnClick,
   value,
   options,
   onChange,
@@ -27,6 +28,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerLabel?: string;
   outlined?: boolean;
   iconOnly?: boolean;
+  closeOnClick?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -72,6 +74,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
               <MenuRadioItem
                 key={option.value}
                 value={option.value}
+                closeOnClick={closeOnClick}
                 disabled={option.unavailable !== undefined}
                 className="data-disabled:pointer-events-auto"
               >

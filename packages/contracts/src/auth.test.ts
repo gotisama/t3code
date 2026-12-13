@@ -10,10 +10,25 @@ import {
   authScopeResponse,
   AuthSessionState,
   sessionGrantsScope,
+  sessionHasLegacyPermissions,
 } from "./auth.ts";
 import { EnvironmentAuthInvalidError } from "./environmentHttp.ts";
 
 describe("authorization grants", () => {
+  it("distinguishes scoped browser pairings from pre-scope sessions without expanding permissions", () => {
+    const legacy = {
+      authenticated: true,
+      permissions: ["orchestration:read", "orchestration:operate"],
+    } as const;
+    const paired = { ...legacy, explicitPermissions: true };
+    expect(sessionHasLegacyPermissions(legacy)).toBe(true);
+    expect(sessionHasLegacyPermissions(paired)).toBe(false);
+    expect(sessionGrantsScope(paired, "orchestration:operate")).toBe(true);
+    expect(sessionGrantsScope(paired, "terminal:operate")).toBe(false);
+    expect(sessionGrantsScope(paired, "filesystem:read")).toBe(false);
+    expect(sessionGrantsScope(paired, "access:write")).toBe(false);
+  });
+
   it("decodes legacy review credentials without offering them in new grants", () => {
     const decodeAuthEnvironmentScopes = Schema.decodeSync(AuthEnvironmentScopes);
 

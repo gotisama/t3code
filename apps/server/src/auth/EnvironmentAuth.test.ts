@@ -894,6 +894,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       ),
     );
 
+    it.effect(
+      "identifies newly paired browser sessions with intentionally narrow permissions",
+      () =>
+        Effect.gen(function* () {
+          const auth = yield* EnvironmentAuth.EnvironmentAuth;
+          const sessions = yield* SessionStore.SessionStore;
+          const scopes = ["orchestration:read", "orchestration:operate"] as const;
+          const pairing = yield* auth.issuePairingCredential({ scopes });
+          const browser = yield* auth.createBrowserSession(pairing.credential, requestMetadata);
+          const state = yield* auth.getSessionState({
+            cookies: { [sessions.cookieName]: browser.sessionToken },
+            headers: { host: "localhost:13773", origin: "http://localhost:13773" },
+          } as never);
+          expect(state.authenticated).toBe(true);
+          expect(state.permissions).toEqual(scopes);
+          expect(state.explicitPermissions).toBe(true);
+        }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+    );
+
     it.effect("accepts cookie sessions on HTTP requests only from the app's own origins", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;

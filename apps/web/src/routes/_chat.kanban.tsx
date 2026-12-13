@@ -1,16 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { InboxIcon, KanbanIcon, MessagesSquareIcon, SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
+import { MessagesSquareIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { BoardComposer } from "../components/kanban/BoardComposer";
 import { ProjectPicker, projectKey } from "../components/kanban/BoardFields";
-import { BoardGrid, cardKey, TaskSheet } from "../components/kanban/BoardGrid";
+import { BoardGrid, cardKey, TaskSheet, type BoardFilter } from "../components/kanban/BoardGrid";
 import {
   useBoardActions,
   useBoardAccess,
@@ -25,17 +25,23 @@ import { Switch } from "../components/ui/switch";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { isElectron } from "../env";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import {
-  isBoardTask,
-  isController,
-  isMessengerThread,
-  needsBoardDecision,
-  useShowKanbanThreads,
-} from "../kanban";
+import { isBoardTask, isController, isMessengerThread, useShowKanbanThreads } from "../kanban";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../components/WorkspaceBreadcrumb";
+import { WorkspacePageContainer } from "../components/WorkspacePageContainer";
+import { PullRequestSearchInput } from "../components/pullRequest/PullRequestListFilters";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useProjects, useThreadShells } from "../state/entities";
 
-export const Route = createFileRoute("/_chat/kanban")({ component: KanbanPage });
+type BoardSearch = { task?: string; compose?: boolean };
+export const Route = createFileRoute("/_chat/kanban")({
+  validateSearch: (raw: Record<string, unknown>): BoardSearch =>
+    typeof raw.task === "string" && raw.task.length > 0 && raw.task.length <= 512
+      ? { task: raw.task }
+      : raw.compose === true || raw.compose === "true"
+        ? { compose: true }
+        : {},
+  component: KanbanPage,
+});
 
 function KanbanPage() {
   const gt = useGT();
@@ -45,8 +51,23 @@ function KanbanPage() {
   );
   const [targetKey, setTargetKey] = useLocalStorage("t3code.kanban.target", "", Schema.String);
   const [showThreads, setShowThreads] = useShowKanbanThreads();
-  const [focus, setFocus] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const router = useRouter();
+  const navigate = Route.useNavigate();
+  const { task: selected, compose } = Route.useSearch();
+  const openedHere = useRef(false);
+  function openPage(search: BoardSearch) {
+    openedHere.current = true;
+    void navigate({ search });
+  }
+  function closePage() {
+    if (openedHere.current && router.history.canGoBack()) {
+      openedHere.current = false;
+      router.history.back();
+    } else void navigate({ search: {}, replace: true });
+  }
+  const [query, setQuery] = useState("");
+  const [draftProject, setDraftProject] = useState<string | null>(null);
+  const [stage, setStage] = useState<BoardFilter>("all");
   const actions = useBoardActions();
   const projectByKey = new Map(projects.map((project) => [projectKey(project), project]));
   const target = projectByKey.get(targetKey) ?? null;
@@ -57,22 +78,44 @@ function KanbanPage() {
       projectByKey.get(projectKey({ environmentId: thread.environmentId, id: thread.projectId })) ??
       null,
   }));
-  const filtered = items.filter((item) => target === null || target === item.project);
+  const keyword = query.trim().toLowerCase();
+  const filtered = items.filter(
+    ({ thread, project }) =>
+      (!target || target === project) &&
+      (!keyword ||
+        [thread.title, project?.title, thread.modelSelection.model].some((value) =>
+          value?.toLowerCase().includes(keyword),
+        )),
+  );
+  const draftTarget =
+    draftProject === null
+      ? (target ?? (!targetKey && projects.length === 1 ? projects[0]! : null))
+      : (projectByKey.get(draftProject) ?? null);
   const current = items.find((item) => cardKey(item.thread) === selected);
-  const inbox = threads.filter(needsBoardDecision);
-  const needsYou = inbox.length;
   function pick(project: EnvironmentProject | null) {
     setTargetKey(project ? projectKey(project) : "");
-    setFocus(false);
+    setStage("all");
   }
   return (
     <SidebarInset
       {...workspaceAreaProps("kanban", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{gt`Task board`}</h1>
-        <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+      <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+        <WorkspaceBreadcrumb ariaLabel={gt`Task board`}>
+          <WorkspaceBreadcrumbItem current>
+            <h1 className="truncate">{gt`Task board`}</h1>
+          </WorkspaceBreadcrumbItem>
+        </WorkspaceBreadcrumb>
+        <div className="min-w-0 flex-1" />
+        <div
+          className="flex items-center gap-1 [-webkit-app-region:no-drag]"
+          data-workspace-titlebar-controls
+        >
+          <Button variant="ghost" size="sm" onClick={() => openPage({ compose: true })}>
+            <PlusIcon />
+            {gt`New task`}
+          </Button>
           <Popover>
             <PopoverTrigger
               render={<Button size="icon-sm" variant="ghost" aria-label={gt`Board settings`} />}
@@ -91,63 +134,57 @@ function KanbanPage() {
           </Popover>
         </div>
       </WorkspacePageHeader>
-      <div className="@container scrollbar-gutter-both flex-1 overflow-y-auto overscroll-contain bg-muted/15">
-        <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4 p-3 @3xl:gap-5 @3xl:p-6">
-          <div hidden={focus}>
-            <BoardComposer
-              target={target}
-              projects={projects}
-              actions={actions}
-              onPick={pick}
-              onCreated={() => setFocus(false)}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label={gt`Task filters`}>
-              <Button
-                size="sm"
-                variant={focus ? "ghost" : "outline"}
-                aria-pressed={!focus}
-                onClick={() => setFocus(false)}
-              >
-                <KanbanIcon />
-                {gt`All tasks`}
-                <span className="tabular-nums text-muted-foreground">{filtered.length}</span>
-              </Button>
-              <Button
-                size="sm"
-                variant={focus ? "outline" : "ghost"}
-                aria-pressed={focus}
-                onClick={() => setFocus(true)}
-              >
-                <InboxIcon />
-                {gt`Needs you`}
-                <span className={needsYou ? "font-semibold text-warning" : "text-muted-foreground"}>
-                  {needsYou}
-                </span>
-              </Button>
-            </div>
-            {focus ? (
-              <span className="text-xs text-muted-foreground">{gt`All projects`}</span>
-            ) : (
-              <ProjectPicker
-                projects={projects}
-                allowAll
-                selected={target}
-                onPick={pick}
-                disabled={actions.busy}
+      <div className="@container/board topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+          <BoardGrid
+            items={filtered}
+            filter={stage}
+            onFilter={setStage}
+            onOpen={(task) => openPage({ task })}
+            search={
+              <PullRequestSearchInput
+                label={gt`Search by task, project or model`}
+                placeholder={gt`Search tasks`}
+                value={query}
+                onChange={setQuery}
+                onSubmit={setQuery}
               />
-            )}
-          </div>
-          <BoardGrid items={focus ? items : filtered} focus={focus} onOpen={setSelected} />
-        </div>
+            }
+            projectFilter={
+              projects.length > 1 || targetKey ? (
+                <ProjectPicker
+                  projects={projects}
+                  allowAll
+                  selected={target}
+                  onPick={pick}
+                  disabled={actions.busy}
+                />
+              ) : null
+            }
+          />
+        </WorkspacePageContainer>
       </div>
+      <BoardComposer
+        open={compose === true}
+        onClose={closePage}
+        target={draftTarget}
+        projects={projects}
+        actions={actions}
+        onPick={(p) => setDraftProject(p ? projectKey(p) : "")}
+        onCreated={() => {
+          closePage();
+          setDraftProject(null);
+          setQuery("");
+          if (target && draftTarget !== target) pick(draftTarget);
+          setStage("all");
+        }}
+      />
       {current && (
         <TaskSheet
           key={`${cardKey(current.thread)}:${current.thread.source.latestRunId ?? ""}`}
           item={current}
           actions={actions}
-          close={() => setSelected(null)}
+          close={closePage}
         />
       )}
     </SidebarInset>

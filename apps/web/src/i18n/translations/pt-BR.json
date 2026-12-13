@@ -23636,5 +23636,18 @@
   "255d129c3f8914b0": "Etapa ignorada porque um assistente anterior não retornou um resultado.",
   "798327c41c5a69b1": "Ver sessão de origem",
   "fa2cf4d600a775fc": ["Depois de ", ["names"]],
-  "0b5c328fb385b429": "Distribuir entre todos"
+  "0b5c328fb385b429": "Distribuir entre todos",
+  "5ab64f8f5ef464a3": "Pesquisar tarefas",
+  "8acd09c2c95e4e6d": "Pesquisar por tarefa, projeto ou modelo",
+  "3d9aa8f2743dc9b3": "Salvar um rascunho sem iniciar um agente.",
+  "63c3b5ef0859c424": "Iniciar o trabalho no projeto selecionado.",
+  "feb84641693739e2": "Nenhuma tarefa corresponde a esses filtros.",
+  "4bfe36f21e51baa3": "Detalhes da tarefa",
+  "98cb48d61bd2ba59": "Alterações salvas",
+  "b36902211910954c": "Esta tarefa foi alterada em outro dispositivo. Copie suas alterações antes de reabri-la.",
+  "8bcb2174415df170": "Resultado",
+  "80bf44187a893984": "Última atualização",
+  "db3cfcd1024d74b6": ["Tempo decorrido: ", ["seconds"], " s"],
+  "0ad6e26fba455611": "Arquivos alterados",
+  "c6f40dc8fb84f5f5": ["Código de saída ", ["code"]]
 }

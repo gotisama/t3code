@@ -23698,5 +23698,18 @@
   "255d129c3f8914b0": "Übersprungen, weil ein vorheriger Assistent kein Ergebnis geliefert hat.",
   "798327c41c5a69b1": "Zugehörige Sitzung öffnen",
   "fa2cf4d600a775fc": ["Nach ", ["names"]],
-  "0b5c328fb385b429": "Im Team aufteilen"
+  "0b5c328fb385b429": "Im Team aufteilen",
+  "5ab64f8f5ef464a3": "Aufgaben suchen",
+  "8acd09c2c95e4e6d": "Nach Aufgabe, Projekt oder Modell suchen",
+  "3d9aa8f2743dc9b3": "Entwurf speichern, ohne einen Agenten zu starten.",
+  "63c3b5ef0859c424": "Arbeit im ausgewählten Projekt starten.",
+  "feb84641693739e2": "Keine Aufgaben entsprechen diesen Filtern.",
+  "4bfe36f21e51baa3": "Aufgabendetails",
+  "98cb48d61bd2ba59": "Änderungen gespeichert",
+  "b36902211910954c": "Die Aufgabe wurde auf einem anderen Gerät geändert. Kopiere deine Änderungen, bevor du sie erneut öffnest.",
+  "8bcb2174415df170": "Ergebnis",
+  "80bf44187a893984": "Letzte Aktualisierung",
+  "db3cfcd1024d74b6": ["Dauer: ", ["seconds"], " s"],
+  "0ad6e26fba455611": "Geänderte Dateien",
+  "c6f40dc8fb84f5f5": ["Exitcode ", ["code"]]
 }

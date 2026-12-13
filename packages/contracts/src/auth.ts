@@ -125,6 +125,8 @@ export function authScopeRequiredResponse(requiredPermission: AuthEnvironmentSco
 
 export interface SessionGrantInput {
   readonly authenticated: boolean;
+  /** Informational only. Never use this flag for access checks. */
+  readonly explicitPermissions?: boolean | undefined;
   readonly scopes?: ReadonlyArray<AuthEnvironmentScope> | undefined;
   readonly permissions?: ReadonlyArray<AuthEnvironmentScope> | undefined;
   readonly auth?: { readonly serverUpdateScope?: string | undefined } | undefined;
@@ -146,6 +148,7 @@ export function sessionHasLegacyPermissions(session: SessionGrantInput): boolean
   const permissions = session.permissions;
   return (
     session.authenticated &&
+    !session.explicitPermissions &&
     permissions !== undefined &&
     permissions.every((scope) => legacyScopes.has(scope)) &&
     Object.values(legacyParents).some((parent) => permissions.includes(parent))
@@ -540,6 +543,7 @@ export const AuthSessionState = Schema.Struct({
   auth: ServerAuthDescriptor,
   scopes: Schema.optionalKey(AuthEnvironmentScopes),
   permissions: authScopeResponseFields.permissions,
+  explicitPermissions: Schema.optionalKey(Schema.Literal(true)),
   sessionMethod: Schema.optionalKey(ServerAuthSessionMethod),
   /** This client's own session, so it can tell what it did from what another client did. */
   sessionId: Schema.optionalKey(AuthSessionId),

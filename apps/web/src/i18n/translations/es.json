@@ -23628,5 +23628,18 @@
   "255d129c3f8914b0": "Se omitió este paso porque otro asistente no devolvió un resultado.",
   "798327c41c5a69b1": "Ver sesión de origen",
   "fa2cf4d600a775fc": ["Después de ", ["names"]],
-  "0b5c328fb385b429": "Repartir entre todos"
+  "0b5c328fb385b429": "Repartir entre todos",
+  "5ab64f8f5ef464a3": "Buscar tareas",
+  "8acd09c2c95e4e6d": "Buscar por tarea, proyecto o modelo",
+  "3d9aa8f2743dc9b3": "Guardar un borrador sin iniciar un agente.",
+  "63c3b5ef0859c424": "Empezar a trabajar en el proyecto seleccionado.",
+  "feb84641693739e2": "Ninguna tarea coincide con estos filtros.",
+  "4bfe36f21e51baa3": "Detalles de la tarea",
+  "98cb48d61bd2ba59": "Cambios guardados",
+  "b36902211910954c": "Esta tarea se modificó en otro dispositivo. Copia tus cambios antes de volver a abrirla.",
+  "8bcb2174415df170": "Resultado",
+  "80bf44187a893984": "Última actualización",
+  "db3cfcd1024d74b6": [["seconds"], " s transcurridos"],
+  "0ad6e26fba455611": "Archivos modificados",
+  "c6f40dc8fb84f5f5": ["Código de salida ", ["code"]]
 }

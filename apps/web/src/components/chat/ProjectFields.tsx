@@ -37,12 +37,14 @@ export function ProjectPicker({
   onPick,
   disabled,
   allowAll = false,
+  fill = false,
 }: {
   projects: readonly EnvironmentProject[];
   selected: EnvironmentProject | null;
   onPick: (target: EnvironmentProject | null) => void;
   disabled: boolean;
   allowAll?: boolean;
+  fill?: boolean;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -59,11 +61,21 @@ export function ProjectPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button variant="outline" size="sm" disabled={disabled} aria-label={gt`Select project`} />
+          <Button
+            variant="outline"
+            className={fill ? "w-full min-w-0" : "max-w-full"}
+            size="sm"
+            disabled={disabled}
+            aria-label={gt`Select project`}
+          />
         }
       >
         <FolderIcon />
-        <span className="max-w-36 truncate max-sm:max-w-28">
+        <span
+          className={
+            fill ? "min-w-0 flex-1 truncate text-left" : "max-w-36 truncate max-sm:max-w-28"
+          }
+        >
           {selected?.title ?? (allowAll ? gt`All projects` : gt`Select project`)}
         </span>
         <ChevronDownIcon />

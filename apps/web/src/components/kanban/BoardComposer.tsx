@@ -3,8 +3,9 @@ import { useGT } from "gt-react";
 import { ArrowUpIcon, ClipboardListIcon, GitBranchIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { ToggleGroup, Toggle } from "../ui/toggle-group";
 import { Button } from "../ui/button";
+import { Sheet, SheetPopup, SheetHeader, SheetTitle, SheetDescription } from "../ui/sheet";
 import { Label } from "../ui/label";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
@@ -14,6 +15,8 @@ import type { BoardActions } from "./useBoardActions";
 type Mode = "task" | "todo";
 
 export function BoardComposer({
+  open,
+  onClose,
   target,
   projects,
   actions,
@@ -24,6 +27,8 @@ export function BoardComposer({
   projects: readonly EnvironmentProject[];
   actions: BoardActions;
   onPick: (project: EnvironmentProject | null) => void;
+  open: boolean;
+  onClose: () => void;
   onCreated: () => void;
 }) {
   const gt = useGT();
@@ -32,89 +37,106 @@ export function BoardComposer({
   const project = target;
   const images = useBoardImages(actions.busy);
   return (
-    <section
-      aria-label={gt`New task`}
-      className="rounded-2xl border border-border/80 bg-background shadow-xs"
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !actions.busy) onClose();
+      }}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-3 sm:px-4">
-        <div
-          role="group"
-          aria-label={gt`Action`}
-          className="flex items-center gap-1 rounded-xl bg-muted/65 p-1"
-        >
-          {(
-            [
-              ["todo", ClipboardListIcon, gt`To do`],
-              ["task", SendIcon, gt`Dispatch`],
-            ] as const
-          ).map(([id, Icon, label]) => (
-            <button
-              type="button"
-              key={id}
+      <SheetPopup size="reading">
+        <SheetHeader>
+          <SheetTitle>{gt`New task`}</SheetTitle>
+          <SheetDescription>
+            {mode === "todo"
+              ? gt`Save a draft without starting an agent.`
+              : gt`Start work in the selected project.`}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6">
+          <div className="flex flex-col gap-5">
+            <ToggleGroup
+              aria-label={gt`Action`}
+              value={[mode]}
               disabled={actions.busy}
-              aria-pressed={mode === id}
-              onClick={() => setMode(id)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-                id === mode
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+              onValueChange={([value]) => {
+                if (value === "todo" || value === "task") setMode(value);
+              }}
             >
-              <Icon className="size-3.5" />
-              {label}
-            </button>
-          ))}
+              <Toggle value="todo">
+                <ClipboardListIcon />
+                {gt`To do`}
+              </Toggle>
+              <Toggle value="task">
+                <SendIcon />
+                {gt`Dispatch`}
+              </Toggle>
+            </ToggleGroup>
+            <div className="grid min-w-0 gap-2">
+              <span className="text-xs text-muted-foreground">{gt`Target project`}</span>
+              <ProjectPicker
+                fill
+                projects={projects}
+                selected={project}
+                onPick={onPick}
+                disabled={actions.busy}
+              />
+            </div>
+            {project && (
+              <div
+                dir="auto"
+                className="-mt-3 text-xs leading-5 wrap-anywhere text-muted-foreground"
+              >
+                {project.workspaceRoot.split(/(?<=[/\\])/).map((part, index, parts) => (
+                  <span key={parts.slice(0, index + 1).join("")}>
+                    {part}
+                    <wbr />
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Textarea
+              rows={4}
+              className="[&>textarea]:resize-none"
+              value={draft}
+              disabled={actions.busy}
+              aria-label={gt`Task description`}
+              placeholder={gt`Describe the outcome in one sentence. Paste a screenshot if helpful.`}
+              onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                if (event.clipboardData.files.length) {
+                  event.preventDefault();
+                  void images.attach(event.clipboardData.files);
+                }
+              }}
+            />
+            {images.thumbnails}
+            <div className="flex items-center">{images.attachButton}</div>
+          </div>
+          <div className="flex flex-col items-stretch gap-4">
+            {project ? (
+              <ComposerActions
+                key={projectKey(project)}
+                project={project}
+                mode={mode}
+                draft={draft.trim()}
+                actions={actions}
+                images={images}
+                onSent={() => {
+                  images.clear();
+                  setDraft("");
+                  onCreated();
+                  setMode("todo");
+                }}
+              />
+            ) : (
+              <span className="text-xs text-muted-foreground">{gt`Select a project to continue.`}</span>
+            )}
+          </div>
         </div>
-        <div className="ml-auto flex min-w-0 items-center gap-2">
-          <span className="text-xs text-muted-foreground">{gt`Target project`}</span>
-          <ProjectPicker
-            projects={projects}
-            selected={project}
-            onPick={onPick}
-            disabled={actions.busy}
-          />
-        </div>
-      </div>
-      {images.thumbnails}
-      <div className="px-1">
-        <Textarea
-          unstyled
-          rows={2}
-          value={draft}
-          disabled={actions.busy}
-          aria-label={gt`Task description`}
-          placeholder={gt`Describe the outcome in one sentence. Paste a screenshot if helpful.`}
-          onChange={(event) => setDraft(event.target.value)}
-          onPaste={(event) => {
-            if (event.clipboardData.files.length) {
-              event.preventDefault();
-              void images.attach(event.clipboardData.files);
-            }
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-1 px-3 pb-3">
-        {images.attachButton}
-        {project ? (
-          <ComposerActions
-            key={projectKey(project)}
-            project={project}
-            mode={mode}
-            draft={draft.trim()}
-            actions={actions}
-            images={images}
-            onSent={() => {
-              images.clear();
-              setDraft("");
-              onCreated();
-            }}
-          />
-        ) : (
-          <span className="text-xs text-muted-foreground">{gt`Select a project to continue.`}</span>
-        )}
-      </div>
-    </section>
+      </SheetPopup>
+    </Sheet>
   );
 }
 
@@ -143,7 +165,7 @@ function ComposerActions({
     const threadId = await actions.create(
       { project, model, text: draft, images: images.images, worktree: mode === "task" && worktree },
       mode,
-      draft.split("\n")[0]!.slice(0, 120),
+      Array.from(draft.split("\n", 1)[0]!.trim()).slice(0, 120).join(""),
     );
     if (threadId) {
       onSent();
@@ -155,7 +177,10 @@ function ComposerActions({
   }
   return (
     <>
-      <div className="min-w-0 max-w-full">{picker}</div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">{gt`Model`}</span>
+        <div className="min-w-0 max-w-full">{picker}</div>
+      </div>
       {mode === "task" && (
         <Label>
           <Switch checked={worktree} onCheckedChange={setWorktree} disabled={actions.busy} />
@@ -163,17 +188,16 @@ function ComposerActions({
           {gt`Worktree`}
         </Label>
       )}
-      <div className="ml-auto">
-        <Button size="sm" onClick={() => void submit()} disabled={disabled}>
+      {problem && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {problem}
+        </p>
+      )}
+      <div className="grid border-t pt-4">
+        <Button size="lg" onClick={() => void submit()} disabled={disabled}>
           {todo ? gt`Save to do` : gt`Dispatch task`}
           <ArrowUpIcon />
         </Button>
-      </div>
-      <div className="flex w-full min-w-0 flex-wrap gap-x-3 gap-y-1 px-1 pt-1 text-xs text-muted-foreground">
-        <span dir="auto" className="min-w-0 wrap-anywhere">
-          {project.workspaceRoot}
-        </span>
-        {problem && <span role="status">{problem}</span>}
       </div>
     </>
   );

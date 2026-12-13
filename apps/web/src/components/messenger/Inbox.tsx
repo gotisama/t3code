@@ -6,13 +6,21 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { MessengerBot, MessengerJob, MessengerRoom } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArchiveIcon, BotIcon, HistoryIcon, PlusIcon, UsersIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import {
+  ArchiveIcon,
+  BotIcon,
+  HistoryIcon,
+  PlusIcon,
+  UsersIcon,
+  ListFilterIcon,
+} from "lucide-react";
+import { useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { PullRequestSearchInput } from "../pullRequest/PullRequestListFilters";
+import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Portrait, RoomPortrait } from "./Portrait";
 import { useStarterTeam } from "./Editors";
@@ -33,7 +41,6 @@ type Props = {
   canWrite: boolean;
   legacy: readonly EnvironmentThreadShell[];
   pending: ReadonlySet<string>;
-  activityButton: ReactNode;
   drafts: ReadonlySet<string>;
 };
 
@@ -51,7 +58,6 @@ export function Inbox({
   canWrite,
   legacy,
   pending,
-  activityButton,
   drafts,
 }: Props) {
   const gt = useGT();
@@ -80,10 +86,36 @@ export function Inbox({
         b.lastSequence - a.lastSequence,
     );
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted/15">
-      <div className="flex items-center justify-between px-4 pt-3 pb-2">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{gt`Chats`}</h2>
-        {!!rooms.length && <div className="@2xl/inbox:hidden">{activityButton}</div>}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-w-0 items-center gap-1 px-3 py-2">
+        {rooms.length > 0 ? (
+          <>
+            <div className="min-w-0 flex-1">
+              <PullRequestSearchInput
+                label={gt`Search chats`}
+                placeholder={gt`Search chats`}
+                value={query}
+                onChange={setQuery}
+                onSubmit={setQuery}
+              />
+            </div>
+            <PullRequestCompactFilterMenu<typeof filter>
+              label={gt`Filter chats`}
+              closeOnClick
+              iconOnly
+              options={[
+                { value: "all", label: gt`All`, Icon: ListFilterIcon },
+                { value: "direct", label: gt`Direct chats`, Icon: BotIcon },
+                { value: "group", label: gt`Groups`, Icon: UsersIcon },
+                { value: "archive", label: gt`Archived chats`, Icon: ArchiveIcon },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
+          </>
+        ) : (
+          <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{gt`Suggested assistants`}</h2>
+        )}
         {canWrite && (
           <Popover open={adding} onOpenChange={setAdding}>
             <PopoverTrigger
@@ -120,53 +152,7 @@ export function Inbox({
           </Popover>
         )}
       </div>
-      {rooms.length > 0 && (
-        <div className="space-y-2.5 px-3 pb-2">
-          <Input
-            type="search"
-            value={query}
-            onValueChange={setQuery}
-            aria-label={gt`Search chats`}
-            placeholder={gt`Search chats`}
-          />
-          <div className="flex items-center gap-1" role="group" aria-label={gt`Filter chats`}>
-            {(
-              [
-                ["all", gt`All`],
-                ["direct", gt`Direct chats`],
-                ["group", gt`Groups`],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={filter === id}
-                onClick={() => setFilter(id)}
-                className={cn(
-                  "min-w-0 truncate rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  filter === id
-                    ? "bg-foreground/8 text-foreground"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-            <div className="ml-auto">
-              <Button
-                variant={filter === "archive" ? "secondary" : "ghost"}
-                size="icon-xs"
-                aria-pressed={filter === "archive"}
-                aria-label={gt`Archived chats`}
-                onClick={() => setFilter(filter === "archive" ? "all" : "archive")}
-              >
-                <ArchiveIcon />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-1">
+      <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1">
         {shown.map((room) => {
           const active = jobs.filter((j) => j.roomId === room.id);
           const status = pending.has(room.id)
@@ -194,8 +180,8 @@ export function Inbox({
               data-room={room.id}
               aria-current={selected === room.id}
               className={cn(
-                "flex w-full min-w-0 items-center gap-3 rounded-xl px-2.5 py-3 text-left transition-colors",
-                room.id === selected ? "bg-info/10 dark:bg-info/15" : "hover:bg-muted/75",
+                "flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/60 active:bg-accent",
+                room.id === selected && "@2xl/inbox:bg-accent",
               )}
               onClick={() => open(room.id)}
             >
@@ -241,7 +227,6 @@ export function Inbox({
         )}
         {!rooms.length && (
           <>
-            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{gt`Suggested assistants`}</p>
             {suggestions.map((s, i) => (
               <button
                 key={s.name}
@@ -250,7 +235,7 @@ export function Inbox({
                 onClick={() => onStart(i)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-xl p-2.5 text-left",
-                  starter === i ? "bg-info/10" : "hover:bg-muted",
+                  starter === i ? "@2xl/inbox:bg-accent" : "hover:bg-muted",
                 )}
               >
                 <Portrait index={s.avatar} />

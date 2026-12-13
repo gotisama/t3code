@@ -23328,5 +23328,18 @@
   "255d129c3f8914b0": "Skipped because a previous assistant did not return a result.",
   "798327c41c5a69b1": "View underlying session",
   "fa2cf4d600a775fc": ["After ", ["names"]],
-  "0b5c328fb385b429": "Assign across team"
+  "0b5c328fb385b429": "Assign across team",
+  "5ab64f8f5ef464a3": "Search tasks",
+  "8acd09c2c95e4e6d": "Search by task, project or model",
+  "3d9aa8f2743dc9b3": "Save a draft without starting an agent.",
+  "63c3b5ef0859c424": "Start work in the selected project.",
+  "feb84641693739e2": "No tasks match these filters.",
+  "4bfe36f21e51baa3": "Task details",
+  "98cb48d61bd2ba59": "Changes saved",
+  "b36902211910954c": "This task changed on another device. Copy your changes before reopening it.",
+  "8bcb2174415df170": "Result",
+  "80bf44187a893984": "Latest update",
+  "db3cfcd1024d74b6": [["seconds"], "s elapsed"],
+  "0ad6e26fba455611": "Changed files",
+  "c6f40dc8fb84f5f5": ["Exit ", ["code"]]
 }

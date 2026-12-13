@@ -55,6 +55,7 @@ export interface IssuedSession {
 
 export interface VerifiedSession {
   readonly sessionId: AuthSessionId;
+  readonly explicitPermissions?: true;
   readonly token: string;
   readonly method: ServerAuthSessionMethod;
   readonly client: AuthClientMetadata;
@@ -495,6 +496,8 @@ const DEFAULT_WEBSOCKET_TOKEN_TTL = Duration.minutes(5);
 const SessionClaims = Schema.Struct({
   v: Schema.Literals([1, 2]),
   kind: Schema.Literal("session"),
+  /** A fresh scoped pairing can intentionally have just the original read/operate scopes. */
+  explicitPermissions: Schema.optionalKey(Schema.Literal(true)),
   sid: AuthSessionId,
   sub: Schema.String,
   scopes: AuthEnvironmentScopes,
@@ -745,6 +748,9 @@ const make = Effect.gen(function* () {
         sub: input?.subject ?? "browser",
         scopes: input?.scopes ?? AuthStandardClientScopes,
         method: input?.method ?? "browser-session-cookie",
+        ...(input?.method === "browser-session-cookie" && input.scopes
+          ? { explicitPermissions: true as const }
+          : {}),
         ...(input?.proofKeyThumbprint ? { jkt: input.proofKeyThumbprint } : {}),
         ...(input?.runtimeModeCeiling ? { rtc: input.runtimeModeCeiling } : {}),
         ...(input?.peerLink === true ? { plk: 1 as const } : {}),
@@ -925,6 +931,11 @@ const make = Effect.gen(function* () {
         expiresAt: rowHoldsDeadline ? row.value.expiresAt : expiresAt.value,
         subject: claims.sub,
         scopes: row.value.scopes,
+        ...(claims.explicitPermissions &&
+        claims.scopes.length === row.value.scopes.length &&
+        claims.scopes.every((scope) => row.value.scopes.includes(scope))
+          ? { explicitPermissions: true as const }
+          : {}),
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
         ...(claims.rtc ? { runtimeModeCeiling: claims.rtc } : {}),
         ...(claims.plk === 1 ? { peerLink: true as const } : {}),

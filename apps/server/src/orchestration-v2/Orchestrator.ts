@@ -5024,6 +5024,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Thread ${command.threadId} branch changed before the metadata update could be applied.`,
       });
     }
+    if (command.type === "thread.metadata.update" && command.kanbanEdit) {
+      const edit = command.kanbanEdit;
+      if (
+        !command.expectedEmpty ||
+        thread.archivedAt !== null ||
+        !thread.tags?.includes(KANBAN_THREAD_TAG) ||
+        thread.tags.includes(KANBAN_CONTROLLER_TAG) ||
+        thread.projectId !== edit.projectId ||
+        thread.title !== edit.expectedTitle ||
+        (thread.kanbanBrief?.text ?? thread.title) !== edit.expectedText ||
+        command.continuation !== undefined ||
+        command.worktreePath !== undefined ||
+        command.branch !== undefined ||
+        command.regenerateTitle !== undefined ||
+        command.title !== undefined ||
+        command.limitRecovery !== undefined ||
+        command.linkedPullRequest !== undefined
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "The task changed. Reopen the saved draft before editing it.",
+        });
+      }
+    }
     if (command.type === "thread.metadata.update" && command.expectedEmpty === true) {
       const records = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs"])
@@ -5784,6 +5809,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
           };
         case "thread.metadata.update": {
+          if (command.kanbanEdit) {
+            const { text } = command.kanbanEdit;
+            return {
+              ...thread,
+              title: Array.from(text.split("\n", 1)[0]!.trim()).slice(0, 120).join(""),
+              titleRenamed: true,
+              titleRegeneration: null,
+              kanbanBrief: { text, attachments: thread.kanbanBrief?.attachments ?? [] },
+              updatedAt: now,
+            };
+          }
           const previousRecovery =
             thread.limitRecovery?.runId === command.limitRecovery?.runId &&
             thread.limitRecovery?.resetAt === command.limitRecovery?.resetAt
@@ -6376,7 +6412,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     // Queued even while no session is live: it runs after any in-flight turn start publishes one.
     if (
-      (command.type === "thread.metadata.update" ||
+      ((command.type === "thread.metadata.update" && !command.kanbanEdit) ||
         command.type === "thread.title.regeneration.complete") &&
       updatedThread.title !== thread.title
     ) {
@@ -8163,6 +8199,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (command.kanbanExpectedProjectId !== undefined &&
           command.kanbanExpectedProjectId !== projection.thread.projectId) ||
         (latest?.id ?? null) !== command.kanbanExpectedRunId ||
+        (!latest &&
+          projection.thread.kanbanBrief !== undefined &&
+          projection.thread.kanbanBrief.text !== command.text.trim()) ||
         (latest && projection.thread.kanbanAcceptedRunId === latest.id) ||
         projection.runs.some((run) =>
           ["preparing", "starting", "queued", "running", "waiting"].includes(run.status),

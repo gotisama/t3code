@@ -64,6 +64,7 @@ export function PullRequestRowGlyph({
 export function PullRequestRowLines({
   number,
   title,
+  titleClassName,
   status,
   signals,
   meta,
@@ -72,6 +73,7 @@ export function PullRequestRowLines({
 }: {
   number: ReactNode;
   title: string;
+  titleClassName?: string;
   status?: ReactNode;
   signals?: ReactNode;
   meta?: ReactNode;
@@ -82,7 +84,7 @@ export function PullRequestRowLines({
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-1.5">
         {number}
-        <span className="min-w-0 truncate text-sm" dir={textDirection(title)}>
+        <span className={cn("min-w-0 truncate text-sm", titleClassName)} dir={textDirection(title)}>
           {title}
         </span>
         {signals ? (

@@ -10,18 +10,17 @@ import type {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
-  CheckIcon,
   CircleAlertIcon,
-  CopyIcon,
   MessagesSquareIcon,
   SquareTerminalIcon,
   CornerDownRightIcon,
-  UserRoundIcon,
   ReplyIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
+import { MessageCopyButton } from "../chat/MessageCopyButton";
+import { MESSAGE_HEADING_LEVEL } from "../chat/TimelineRowParts";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -29,7 +28,6 @@ import ChatMarkdown from "../ChatMarkdown";
 import { StoredImages } from "../chat/StoredImages";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { toastManager } from "../ui/toast";
 import { Activity } from "./Activity";
 import { Portrait } from "./Portrait";
 import { useHistory, useReadState, type MessengerActions } from "./state";
@@ -70,9 +68,6 @@ function Post({
   const gt = useGT();
   const bot = bots.find((b) => b.id === post.authorId);
   const member = room.members.find((m) => m.botId === post.authorId);
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    onError: (error) => toastManager.add({ type: "error", title: error.message }),
-  });
   const mine = !post.authorId;
   const { environmentId } = project;
   const failures = {
@@ -86,83 +81,34 @@ function Post({
   };
   const quote = post.quote && (mine || showOrigin);
   return (
-    <article data-message={post.kind} className="group/post relative flex min-w-0 gap-3">
-      {mine ? (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-          <UserRoundIcon className="size-4" aria-hidden />
-        </div>
-      ) : (
-        <Portrait index={bot?.avatar ?? 7} className="size-8" />
+    <article
+      data-message={post.kind}
+      className={cn(
+        "group/post relative flex min-w-0 flex-col gap-1",
+        mine ? "items-end" : "px-1 py-0.5",
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex min-h-6 flex-wrap items-center gap-x-2">
-          <span className="max-w-full truncate text-sm font-semibold">
-            {post.authorName || gt`You`}
-          </span>
-          {post.kind === "summary" && (
-            <span className="rounded-md bg-info/10 px-1.5 text-xs text-info">{gt`Group summary`}</span>
-          )}
-          <time
-            dateTime={new Date(post.createdAt).toISOString()}
-            className="text-xs text-muted-foreground"
-          >
-            {messageTime(post.createdAt)}
-          </time>
-          <div className="ml-auto flex items-center gap-1 opacity-60 transition-opacity focus-within:opacity-100 group-hover/post:opacity-100 [@media(hover:hover)]:opacity-0">
-            {!topicId && (
-              <SharedTooltipTrigger
-                label={gt`Message and replies`}
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-
-                    aria-label={gt`Message and replies`}
-                    onClick={() => onTopic(post)}
-                  >
-                    <MessagesSquareIcon />
-                  </Button>
-                }
-              />
-            )}
-            {post.threadId && (
-              <SharedTooltipTrigger
-                label={gt`View underlying session`}
-                render={
-                  <Link
-                    to="/$environmentId/$threadId"
-                    params={buildThreadRouteParams(scopeThreadRef(environmentId, post.threadId))}
-
-                    aria-label={gt`View underlying session`}
-                    className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted"
-                  >
-                    <SquareTerminalIcon className="size-3.5" />
-                  </Link>
-                }
-              />
-            )}
-            {post.text && (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt`Copy message`}
-                onClick={() => copyToClipboard(post.text, undefined)}
-              >
-                {isCopied ? <CheckIcon /> : <CopyIcon />}
-              </Button>
-            )}
-            {actions.canWrite && !room.archived && (!post.authorId || member) && !post.failure && (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt`Reply`}
-                onClick={() => onReply(post)}
-              >
-                <ReplyIcon />
-              </Button>
-            )}
+    >
+      {!mine &&
+        (room.kind === "group" || post.authorId !== room.leadId || post.kind === "summary") && (
+          <div className="mb-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <Portrait index={bot?.avatar ?? 7} className="size-5 rounded-md" />
+            <span className="min-w-0 truncate font-medium text-foreground">
+              {post.authorName || bot?.name}
+            </span>
+            {post.kind === "summary" && <span className="shrink-0">{gt`Group summary`}</span>}
           </div>
-        </div>
+        )}
+      {post.images.length > 0 && (
+        <StoredImages environmentId={environmentId} attachments={post.images} />
+      )}
+      <div
+        className={cn(
+          "min-w-0 max-w-full",
+          mine &&
+            (post.text || quote) &&
+            "max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground",
+        )}
+      >
         {quote && (
           <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <CornerDownRightIcon className="size-3.5 shrink-0" />
@@ -180,12 +126,12 @@ function Post({
                 cwd={project.workspaceRoot}
                 environmentId={environmentId}
                 threadRef={member ? scopeThreadRef(environmentId, member.threadId) : undefined}
+                lineBreaks={shouldPreserveAssistantLineBreaks(post.text)}
+                headingLevelOffset={MESSAGE_HEADING_LEVEL}
+                previewMarkdownFences
                 parseRawHtml={false}
               />
             ))}
-          {post.images.length > 0 && (
-            <StoredImages environmentId={environmentId} attachments={post.images} />
-          )}
           {mine && post.ordered && (
             <p className="mt-1 text-xs text-info wrap-anywhere">
               {post.recipients.map((id) => bots.find((b) => b.id === id)?.name).join(" → ")}
@@ -243,6 +189,54 @@ function Post({
               <CircleAlertIcon className="size-3.5 shrink-0" />
               {failures[post.failure]}
             </p>
+          )}
+        </div>
+      </div>
+      <div className="flex max-w-full flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        <time dateTime={new Date(post.createdAt).toISOString()} className="mr-1 tabular-nums">
+          {messageTime(post.createdAt)}
+        </time>
+        <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover/post:opacity-100 [@media(hover:hover)]:opacity-0">
+          {!topicId && (
+            <SharedTooltipTrigger
+              label={gt`Message and replies`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Message and replies`}
+                  onClick={() => onTopic(post)}
+                >
+                  <MessagesSquareIcon />
+                </Button>
+              }
+            />
+          )}
+          {post.threadId && (
+            <SharedTooltipTrigger
+              label={gt`View underlying session`}
+              render={
+                <Link
+                  to="/$environmentId/$threadId"
+                  params={buildThreadRouteParams(scopeThreadRef(environmentId, post.threadId))}
+                  aria-label={gt`View underlying session`}
+                  className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted"
+                >
+                  <SquareTerminalIcon className="size-3.5" />
+                </Link>
+              }
+            />
+          )}
+          {post.text && <MessageCopyButton text={post.text} variant="ghost" size="icon-xs" />}
+          {actions.canWrite && !room.archived && (!post.authorId || member) && !post.failure && (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Reply`}
+              onClick={() => onReply(post)}
+            >
+              <ReplyIcon />
+            </Button>
           )}
         </div>
       </div>
@@ -323,11 +317,11 @@ export function Timeline({ jobs, ...props }: Props & { jobs: readonly MessengerJ
   const members = bots.filter((b) => room.members.some((m) => m.botId === b.id));
   return (
     <div
-      className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
+      className="scrollbar-gutter-both flex min-h-0 min-w-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
       ref={pane}
       onScroll={(event) => setScrolled(event.currentTarget.scrollTop < -60)}
     >
-      <div className="mx-auto flex min-h-full w-full max-w-4xl shrink-0 flex-col gap-5 px-4 py-5 @2xl:px-7">
+      <div className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) shrink-0 flex-col gap-4 px-3 py-4 @2xl:px-6">
         {data && !room.lastSequence && (
           <div className={cn("flex flex-col items-center gap-2 px-2 text-center", "my-auto py-6")}>
             <div className="mb-1 flex -space-x-1.5">
