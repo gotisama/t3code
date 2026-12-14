@@ -46,13 +46,18 @@ export function RoomPortrait({
   bots: readonly MessengerBot[];
 }) {
   if (room.kind === "direct")
-    return <Portrait index={bots.find((b) => b.id === room.leadId)?.avatar ?? 7} />;
+    return (
+      <Portrait
+        index={bots.find((b) => b.id === room.leadId)?.avatar ?? 7}
+        className="phone:size-11 phone:rounded-full phone:bg-message phone:text-foreground"
+      />
+    );
   return (
     <span
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground phone:size-11 phone:rounded-full phone:bg-info/10 phone:text-info"
       aria-hidden
     >
-      <UsersIcon className="size-4.5" />
+      <UsersIcon className="size-4.5 phone:size-6" />
     </span>
   );
 }

@@ -26,7 +26,7 @@ export function ThreadLink({ thread }: { thread: EnvironmentThreadShell }) {
     <Link
       to="/$environmentId/$threadId"
       params={buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id))}
-      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium phone:min-h-11 phone:text-sm text-muted-foreground hover:text-foreground hover:underline"
     >
       {thread.source.pendingRuntimeRequest || thread.pendingSubagentRequest
         ? gt`Respond in chat`
@@ -108,9 +108,10 @@ export function BoardConversation({
   const cwd = thread.worktreePath ?? undefined;
   function body(message: (typeof messages)[number]) {
     return (
-      <div dir="auto" className="min-w-0 text-sm wrap-anywhere">
+      <div dir="auto" className="min-w-0 text-sm wrap-anywhere phone:text-mobile-body">
         {message.role === "assistant" ? (
           <ChatMarkdown
+            className="phone:text-mobile-body"
             text={message.text}
             cwd={cwd}
             threadRef={threadRef}
@@ -132,7 +133,7 @@ export function BoardConversation({
   }
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-6 pb-6 *:shrink-0">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-6 pb-6 *:shrink-0 phone:px-4">
         {!projection && (
           <p className="text-sm text-muted-foreground" role="status">
             {Option.isSome(detail.error)
@@ -195,18 +196,23 @@ export function BoardConversation({
         )}
         {last && (
           <section aria-label={gt`Latest exchange`} className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <h3 className="font-medium">{completed ? gt`Result` : gt`Latest update`}</h3>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground phone:text-mobile-label">
+              <h3 className="font-medium phone:text-base phone:text-foreground">
+                {completed ? gt`Result` : gt`Latest update`}
+              </h3>
               {seconds !== null && (
                 <span className="tabular-nums">{gt`${{ seconds }}s elapsed`}</span>
               )}
-              {last.text && <MessageCopyButton text={last.text} variant="ghost" size="icon-xs" />}
+              {last.text && (
+                <MessageCopyButton text={last.text} variant="ghost" size="icon-xs-touch" />
+              )}
             </div>
             {body(last)}
           </section>
         )}
         {proposal && proposal !== last?.text && (
           <ChatMarkdown
+            className="phone:text-mobile-body"
             text={proposal}
             cwd={cwd}
             threadRef={threadRef}
@@ -216,7 +222,7 @@ export function BoardConversation({
         )}
         {checkpoints.map((check) => (
           <details key={check.id} className="border-t pt-3 text-sm">
-            <summary className="cursor-pointer font-medium">
+            <summary className="cursor-pointer font-medium phone:py-2 phone:text-base">
               {gt`Changed files`} · {check.filesTotal?.count ?? check.files.length}
             </summary>
             <ul className="mt-2 grid gap-2 text-xs">
@@ -238,7 +244,7 @@ export function BoardConversation({
         ))}
         {commands.length > 0 && (
           <details className="border-t pt-3 text-sm">
-            <summary className="cursor-pointer font-medium">
+            <summary className="cursor-pointer font-medium phone:py-2 phone:text-base">
               {gt`Commands`} · {commands.length}
             </summary>
             <ul className="mt-2 grid gap-2 text-xs">
@@ -262,7 +268,7 @@ export function BoardConversation({
         )}
         {!!history.length && (
           <details className="border-t pt-3 text-sm">
-            <summary className="cursor-pointer py-1 font-medium">
+            <summary className="cursor-pointer py-1 font-medium phone:py-2 phone:text-base">
               {history.length === 1 && history[0]?.role === "user"
                 ? gt`Task description`
                 : gt`Earlier messages`}

@@ -149,8 +149,10 @@ export function Composer({
                 <Portrait index={option.avatar} className="size-6 rounded-lg" />
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{option.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">
+                <span className="block truncate text-sm font-medium phone:text-mobile-body">
+                  {option.name}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground phone:text-mobile-label">
                   {option.description}
                 </span>
               </span>
@@ -158,9 +160,9 @@ export function Composer({
           ))}
         </div>
       )}
-      <ComposerSurface.Shell>
-        <ComposerSurface.Host>
-          <div className={composerMainSurfaceClassName()}>
+      <ComposerSurface.Shell className="phone:before:rounded-mobile-composer">
+        <ComposerSurface.Host className="phone:rounded-mobile-composer">
+          <div className={composerMainSurfaceClassName("phone:rounded-mobile-composer")}>
             {changed && (
               <div
                 role="alert"
@@ -182,7 +184,7 @@ export function Composer({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{reply.text || gt`Image`}</span>
                 <Button
-                  size="icon-xs"
+                  size="icon-touch"
                   variant="ghost"
                   aria-label={gt`Cancel reply`}
                   onClick={() => setDraft({ ...draft, reply: undefined })}
@@ -199,7 +201,7 @@ export function Composer({
                     : gt`Also sharing with ${{ names }}`}
                 </span>
                 <Button
-                  size="icon-xs"
+                  size="icon-touch"
                   variant="ghost"
                   aria-label={gt`Cancel invitation`}
                   onClick={() => setDraft({ ...draft, consultants: [], coordinate: false })}
@@ -226,7 +228,7 @@ export function Composer({
               </div>
             )}
             {images.thumbnails}
-            <div className="max-h-[min(--spacing(52),32dvh)] overflow-auto px-1 pt-1 text-base sm:text-sm">
+            <div className="max-h-[min(--spacing(52),32dvh)] overflow-auto px-1 pt-1 text-base sm:text-sm phone:px-1.5 phone:pt-2 phone:text-mobile-body">
               <Textarea
                 unstyled
                 ref={input}
@@ -294,7 +296,7 @@ export function Composer({
                 }}
               />
             </div>
-            <div className="flex min-w-0 items-center gap-1 px-2 pb-2">
+            <div className="flex min-w-0 items-center gap-1 px-2 pb-2 phone:gap-0 phone:pb-1.5">
               {images.attachButton}
               {!group && !!colleagues.length && !reply && (
                 <Invite
@@ -311,7 +313,7 @@ export function Composer({
               {group && (
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-touch"
                   aria-label={gt`Mention`}
                   disabled={disabled}
                   onClick={() => {
@@ -323,18 +325,18 @@ export function Composer({
                   <AtSignIcon />
                 </Button>
               )}
-              <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground phone:text-mobile-label">
                 {canOrder ? null : controls}
               </div>
               <button
                 type="button"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64 phone:size-11"
                 onPointerDown={(event) => event.preventDefault()}
                 disabled={!valid}
                 onClick={() => void send()}
                 aria-label={gt`Send`}
               >
-                <ArrowUpIcon className="size-4" />
+                <ArrowUpIcon className="size-4 phone:size-5" />
               </button>
             </div>
           </div>

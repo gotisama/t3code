@@ -64,7 +64,7 @@ export function ProjectPicker({
           <Button
             variant="outline"
             className={fill ? "w-full min-w-0" : "max-w-full"}
-            size="sm"
+            size={fill ? "lg-touch" : allowAll ? "filter-touch" : "sm-touch"}
             disabled={disabled}
             aria-label={gt`Select project`}
           />
@@ -261,7 +261,7 @@ export function useChatImages(
         }}
       />
       <Button
-        size="icon-sm"
+        size="icon-touch"
         variant="ghost"
         disabled={disabled || loading}
         aria-label={gt`Attach images`}

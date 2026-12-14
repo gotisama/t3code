@@ -1,12 +1,11 @@
-import { useRef } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
 
 import { ProjectPicker, projectKey } from "../components/chat/ProjectFields";
-import { Workspace } from "../components/messenger/Workspace";
+import { Workspace, type MessageFocus } from "../components/messenger/Workspace";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { isElectron } from "../env";
@@ -16,6 +15,15 @@ import { useProjects } from "../state/entities";
 import { useEnvironment } from "../state/environments";
 
 type ChatSearch = { room?: string; activity?: boolean };
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    messagesPage?: {
+      parent: "inbox" | "room" | "activity" | null;
+      focus?: MessageFocus;
+    };
+  }
+}
 export const Route = createFileRoute("/_chat/messages")({
   validateSearch: (raw: Record<string, unknown>): ChatSearch => ({
     ...(typeof raw.room === "string" && raw.room.length > 0 && raw.room.length <= 512
@@ -38,21 +46,32 @@ function MessagesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
-  const openedHere = useRef(false);
-  function view(room: string) {
-    const replace = Boolean(search.room || search.activity);
-    if (!replace) openedHere.current = true;
-    void navigate({ search: { room }, replace });
+  const page = useLocation({ select: (location) => location.state.messagesPage });
+  const parent = search.activity ? "activity" : search.room ? "room" : "inbox";
+  function view(room: string, focus?: MessageFocus) {
+    // Selecting a room replaces the current detail. Opening a reply pushes a new page.
+    const replace = !focus && !!(search.room || search.activity);
+    void navigate({
+      search: { room },
+      state: {
+        messagesPage: {
+          parent: replace ? (page?.parent ?? null) : parent,
+          ...(focus ? { focus } : {}),
+        },
+      },
+      replace,
+    });
   }
   function back() {
-    if (openedHere.current && router.history.canGoBack()) {
-      openedHere.current = false;
-      router.history.back();
-    } else void navigate({ search: {}, replace: true });
+    if (page?.parent && router.history.canGoBack()) router.history.back();
+    else
+      void navigate({
+        search: search.activity && search.room ? { room: search.room } : {},
+        replace: true,
+      });
   }
   function pick(project: EnvironmentProject | null) {
     if (search.room || search.activity) void navigate({ search: {}, replace: true });
-    openedHere.current = false;
     setKey(project ? projectKey(project) : "");
   }
   const picker = (
@@ -76,23 +95,26 @@ function MessagesPage() {
           projectPicker={projects.length > 1 ? picker : null}
           activeRoom={search.room}
           showActivity={Boolean(search.activity)}
+          focus={page?.focus}
           onView={view}
           onInbox={back}
+          onFullChat={(room) => {
+            if (page?.parent === "room" && router.history.canGoBack()) router.history.back();
+            else view(room);
+          }}
           onActivity={(open) => {
             if (open) {
-              if (!search.room) openedHere.current = true;
-              void navigate({ search: { ...search, activity: true } });
-            } else if (router.history.canGoBack() && openedHere.current) {
-              router.history.back();
-            } else {
-              void navigate({ search: search.room ? { room: search.room } : {}, replace: true });
-            }
+              void navigate({
+                search: { ...search, activity: true },
+                state: { messagesPage: { parent, ...(page?.focus ? { focus: page.focus } : {}) } },
+              });
+            } else back();
           }}
         />
       ) : (
         <>
-          <WorkspacePageHeader electron={isElectron} className="bg-background">
-            <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{gt`Messages`}</h1>
+          <WorkspacePageHeader touch electron={isElectron} className="bg-background">
+            <h1 className="min-w-0 flex-1 truncate text-sm font-medium phone:text-mobile-title">{gt`Messages`}</h1>
             {selected && <div className="min-w-0 [-webkit-app-region:no-drag]">{picker}</div>}
           </WorkspacePageHeader>
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-5 text-center">

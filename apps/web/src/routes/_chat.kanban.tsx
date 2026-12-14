@@ -101,10 +101,14 @@ function KanbanPage() {
       {...workspaceAreaProps("kanban", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+      <WorkspacePageHeader
+        touch
+        electron={isElectron}
+        className="relative bg-background phone:gap-1"
+      >
         <WorkspaceBreadcrumb ariaLabel={gt`Task board`}>
           <WorkspaceBreadcrumbItem current>
-            <h1 className="truncate">{gt`Task board`}</h1>
+            <h1 className="truncate phone:text-mobile-title">{gt`Task board`}</h1>
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         <div className="min-w-0 flex-1" />
@@ -112,13 +116,18 @@ function KanbanPage() {
           className="flex items-center gap-1 [-webkit-app-region:no-drag]"
           data-workspace-titlebar-controls
         >
-          <Button variant="ghost" size="sm" onClick={() => openPage({ compose: true })}>
-            <PlusIcon />
-            {gt`New task`}
+          <Button
+            variant="ghost"
+            size="sm-touch"
+            aria-label={gt`New task`}
+            onClick={() => openPage({ compose: true })}
+          >
+            <PlusIcon className="size-4 phone:size-6" />
+            <span className="phone:hidden">{gt`New task`}</span>
           </Button>
           <Popover>
             <PopoverTrigger
-              render={<Button size="icon-sm" variant="ghost" aria-label={gt`Board settings`} />}
+              render={<Button size="icon-touch" variant="ghost" aria-label={gt`Board settings`} />}
             >
               <SlidersHorizontalIcon />
             </PopoverTrigger>
@@ -135,7 +144,10 @@ function KanbanPage() {
         </div>
       </WorkspacePageHeader>
       <div className="@container/board topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+        <WorkspacePageContainer
+          width="expanded"
+          className="min-h-full gap-4 phone:gap-5 phone:px-3.5 phone:pt-2 phone:pb-safe-gutter"
+        >
           <BoardGrid
             items={filtered}
             filter={stage}
@@ -143,6 +155,7 @@ function KanbanPage() {
             onOpen={(task) => openPage({ task })}
             search={
               <PullRequestSearchInput
+                touch
                 label={gt`Search by task, project or model`}
                 placeholder={gt`Search tasks`}
                 value={query}

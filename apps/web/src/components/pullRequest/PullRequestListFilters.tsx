@@ -25,7 +25,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { type ElementType, useState } from "react";
+import { type ElementType, useRef, useState } from "react";
 
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import { useDebouncedValue } from "~/state/queries";
@@ -103,6 +103,7 @@ export function pullRequestHostLabel(
 }
 
 export function PullRequestSearchInput({
+  touch = false,
   value,
   busy,
   label,
@@ -117,13 +118,18 @@ export function PullRequestSearchInput({
   onChange: (value: string) => void;
   /** Returns true when it acted on the value instead of searching it, which empties the field. */
   onSubmit: (value: string) => boolean | void;
+  touch?: boolean;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const submit = (next: string) => {
     if (onSubmit(next) === true) setDraft("");
   };
   return (
-    <InputGroup className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8">
+    <InputGroup
+      size={touch ? "search" : "default"}
+      className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8"
+    >
       <InputGroupAddon>
         {busy ? <Spinner aria-hidden /> : <SearchIcon aria-hidden />}
       </InputGroupAddon>
@@ -131,6 +137,8 @@ export function PullRequestSearchInput({
       <InputGroupInput
         type="text"
         role="searchbox"
+        ref={field}
+        enterKeyHint={touch ? "search" : undefined}
         value={draft ?? value}
         onFocus={() => setDraft(value)}
         onBlur={() => setDraft(null)}
@@ -156,6 +164,25 @@ export function PullRequestSearchInput({
         placeholder={placeholder}
         aria-label={label}
       />
+      {touch && (draft ?? value) && (
+        <InputGroupAddon align="inline-end">
+          <Button
+            size="icon-touch"
+            variant="ghost-muted"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              field.current?.focus();
+              setDraft("");
+              onChange("");
+            }}
+          >
+            <CircleXIcon aria-hidden />
+            <span className="sr-only">
+              <T>Clear search</T>
+            </span>
+          </Button>
+        </InputGroupAddon>
+      )}
     </InputGroup>
   );
 }

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -24,5 +24,14 @@ export function WorkspacePageContainer({
       )}
       {...props}
     />
+  );
+}
+
+/** Shared compact list surface, matching the mobile ListSection. */
+export function WorkspaceListGroup({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="phone:divide-y phone:divide-border/60 phone:overflow-hidden phone:rounded-mobile-group phone:bg-card">
+      {children}
+    </div>
   );
 }

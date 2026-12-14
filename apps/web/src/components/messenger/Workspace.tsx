@@ -80,7 +80,7 @@ function Introduction({
             ))}
           </div>
           <h2 className="text-xl font-semibold">{name}</h2>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground phone:text-mobile-body">
             {team
               ? gt`Ask a question or give the team a task. Mention a name to choose who replies.`
               : selected[0]!.role}
@@ -88,7 +88,7 @@ function Introduction({
           {team && (
             <div className="mt-5 space-y-2 text-left">
               {selected.map((s) => (
-                <div key={s.name} className="flex gap-2 text-xs leading-5">
+                <div key={s.name} className="flex gap-2 text-xs leading-5 phone:text-sm">
                   <span className="shrink-0 font-medium">@{s.name}</span>
                   <span className="text-muted-foreground">{s.role}</span>
                 </div>
@@ -101,7 +101,7 @@ function Introduction({
                 <button
                   key={text}
                   type="button"
-                  className="max-w-full rounded-xl border px-3 py-2 text-left text-xs leading-5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="max-w-full rounded-xl border px-3 py-2 text-left text-xs leading-5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground phone:min-h-11 phone:text-sm"
                   onClick={() => {
                     setDraft({ ...draft, text });
                     input.current?.focus();
@@ -143,7 +143,15 @@ function Introduction({
   );
 }
 
+export type MessageFocus = {
+  roomId: string;
+  originId: MessageId;
+  topicId: MessageId;
+};
+
 export function Workspace({
+  focus,
+  onFullChat,
   project,
   projectPicker,
   activeRoom,
@@ -156,7 +164,9 @@ export function Workspace({
   projectPicker: ReactNode;
   activeRoom: string | undefined;
   showActivity: boolean;
-  onView: (room: string) => void;
+  focus: MessageFocus | undefined;
+  onFullChat: (room: string) => void;
+  onView: (room: string, focus?: MessageFocus) => void;
   onInbox: () => void;
   onActivity: (open: boolean) => void;
 }) {
@@ -174,11 +184,6 @@ export function Workspace({
     true,
     Schema.Boolean,
   );
-  const [focused, setFocused] = useState<{
-    roomId: string;
-    originId: MessageId;
-    topicId: MessageId;
-  } | null>(null);
   const [listKey, resetList] = useState(0);
   const composer = useRef<HTMLTextAreaElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -223,8 +228,8 @@ export function Workspace({
       .filter((job) => job.runId && waitingThreads.has(job.threadId))
       .map((job) => job.roomId),
   );
-  const focusId = focused?.roomId === room?.id ? focused?.originId : undefined;
-  const topicId = focusId ? focused?.topicId : undefined;
+  const focusId = focus && focus.roomId === requested?.id ? focus.originId : undefined;
+  const topicId = focusId ? focus?.topicId : undefined;
   const key = topicId ? room!.id + "." + topicId : (room?.id ?? "starter-" + starter);
   const draft = drafts[key] ?? { text: "", version: room?.version ?? 0 };
   const setDraft: SetRoomDraft = (value) => {
@@ -250,7 +255,8 @@ export function Workspace({
     />
   );
   function open(roomId: string, originId?: MessageId, rootId?: MessageId) {
-    setFocused(
+    onView(
+      roomId,
       originId
         ? {
             roomId,
@@ -260,11 +266,9 @@ export function Workspace({
               data?.activity?.find((item) => item.originId === originId)?.topicId ??
               originId,
           }
-        : null,
+        : undefined,
     );
-    if (originId) resetList((index) => index + 1);
     select(roomId);
-    onView(roomId);
     setEditor(null);
   }
   function suggest(index: number) {
@@ -284,7 +288,6 @@ export function Workspace({
     if (id) {
       setEditor(null);
       resetList((index) => index + 1);
-      setFocused(null);
       if (!target.archived) {
         select("");
         if (activeRoom) onInbox();
@@ -293,18 +296,26 @@ export function Workspace({
   }
   const controls = { project, bots, actions, close: () => setEditor(null) };
   return (
-    <div className="@container/inbox flex min-h-0 flex-1 flex-col">
+    <div
+      data-phone-detail={showChat || showActivity || undefined}
+      className="@container/inbox flex min-h-0 flex-1 flex-col phone:[container-name:none]"
+    >
       <WorkspacePageHeader
+        touch
         electron={isElectron}
-        className={cn("gap-2 bg-background", showActivity && "hidden @5xl/inbox:flex")}
+        className={cn(
+          "gap-2 bg-background phone:gap-1",
+          showChat && "phone:pl-1!",
+          showActivity && "hidden @5xl/inbox:flex",
+        )}
       >
         {showChat && (
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-touch"
             className="shrink-0 [-webkit-app-region:no-drag] @2xl/inbox:hidden"
             onClick={onInbox}
-            aria-label={gt`Back to chats`}
+            aria-label={focusId ? gt`Back` : gt`Back to chats`}
           >
             <ArrowLeftIcon />
           </Button>
@@ -314,7 +325,7 @@ export function Workspace({
             current={!room && !showChat}
             className={cn("truncate", showChat && "hidden @2xl/inbox:flex")}
           >
-            <h1 className="truncate">{gt`Messages`}</h1>
+            <h1 className="truncate phone:text-mobile-title phone:text-foreground">{gt`Messages`}</h1>
           </WorkspaceBreadcrumbItem>
           {(room || showChat) && (
             <>
@@ -323,7 +334,18 @@ export function Workspace({
                 current
                 className={cn(!showChat && "hidden @2xl/inbox:flex")}
               >
-                <h2 className="truncate">{room?.name ?? gt`New conversation`}</h2>
+                <div className="min-w-0">
+                  <h2 className="truncate phone:text-mobile-title">
+                    {room?.name ?? gt`New conversation`}
+                  </h2>
+                  {room && (
+                    <p className="hidden truncate text-mobile-label font-normal text-muted-foreground phone:block">
+                      {room.kind === "group"
+                        ? members.map((member) => member.name).join(" · ")
+                        : members[0]?.modelSelection.model}
+                    </p>
+                  )}
+                </div>
               </WorkspaceBreadcrumbItem>
             </>
           )}
@@ -362,7 +384,7 @@ export function Workspace({
               <Button
                 className={cn(!showChat && "hidden @2xl/inbox:inline-flex")}
                 variant="ghost"
-                size="icon-sm"
+                size="icon-touch"
                 onClick={() => setEditor({ type: "info" })}
                 aria-label={gt`Chat details`}
                 aria-description={
@@ -442,7 +464,7 @@ export function Workspace({
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => setFocused(null)}
+                    onClick={() => onFullChat(room.id)}
                   >{gt`View full chat`}</Button>
                 </div>
               )}

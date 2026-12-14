@@ -8,9 +8,10 @@ import type {
   MessengerMessage,
   MessengerRoom,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import {
   CircleAlertIcon,
+  EllipsisIcon,
   MessagesSquareIcon,
   SquareTerminalIcon,
   CornerDownRightIcon,
@@ -20,6 +21,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
 import { MessageCopyButton } from "../chat/MessageCopyButton";
+import { useTallEnoughToFold } from "../chat/useTallEnoughToFold";
 import { MESSAGE_HEADING_LEVEL } from "../chat/TimelineRowParts";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
@@ -27,6 +29,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatMarkdown from "../ChatMarkdown";
 import { StoredImages } from "../chat/StoredImages";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Activity } from "./Activity";
 import { Portrait } from "./Portrait";
@@ -53,6 +56,36 @@ type Props = {
   onReply: (post: MessengerMessage) => void;
   onTopic: (post: MessengerMessage) => void;
 };
+
+function UserMessageBody({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const { ref, tallEnough } = useTallEnoughToFold();
+  return (
+    <>
+      <div
+        className={cn(
+          tallEnough && !expanded && "phone:max-h-44 phone:overflow-hidden phone:mask-b-from-85%",
+        )}
+      >
+        <div ref={ref} className="whitespace-pre-wrap">
+          {text}
+        </div>
+      </div>
+      {tallEnough && (
+        <div className="hidden justify-end phone:flex">
+          <Button
+            size="sm-touch"
+            variant="ghost-muted"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <T>Show less</T> : <T>Show full message</T>}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
 
 function Post({
   project,
@@ -85,13 +118,16 @@ function Post({
       data-message={post.kind}
       className={cn(
         "group/post relative flex min-w-0 flex-col gap-1",
-        mine ? "items-end" : "px-1 py-0.5",
+        mine ? "items-end" : "px-1 py-0.5 phone:px-0",
       )}
     >
       {!mine &&
         (room.kind === "group" || post.authorId !== room.leadId || post.kind === "summary") && (
-          <div className="mb-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-            <Portrait index={bot?.avatar ?? 7} className="size-5 rounded-md" />
+          <div className="mb-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground phone:text-sm">
+            <Portrait
+              index={bot?.avatar ?? 7}
+              className="size-5 rounded-md phone:size-7 phone:rounded-full phone:bg-message phone:text-foreground"
+            />
             <span className="min-w-0 truncate font-medium text-foreground">
               {post.authorName || bot?.name}
             </span>
@@ -106,7 +142,7 @@ function Post({
           "min-w-0 max-w-full",
           mine &&
             (post.text || quote) &&
-            "max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground",
+            "max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground phone:max-w-[88%] phone:rounded-3xl phone:px-3.5",
         )}
       >
         {quote && (
@@ -116,12 +152,16 @@ function Post({
             <span className="min-w-0 truncate">{post.quote?.text || gt`Image`}</span>
           </div>
         )}
-        <div dir="auto" className="min-w-0 text-sm leading-relaxed wrap-anywhere">
+        <div
+          dir="auto"
+          className="min-w-0 text-sm leading-relaxed wrap-anywhere phone:text-mobile-body"
+        >
           {post.text &&
             (mine ? (
-              <p className="whitespace-pre-wrap">{post.text}</p>
+              <UserMessageBody text={post.text} />
             ) : (
               <ChatMarkdown
+                className="phone:text-mobile-body"
                 text={post.text}
                 cwd={project.workspaceRoot}
                 environmentId={environmentId}
@@ -196,12 +236,13 @@ function Post({
         <time dateTime={new Date(post.createdAt).toISOString()} className="mr-1 tabular-nums">
           {messageTime(post.createdAt)}
         </time>
-        <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover/post:opacity-100 [@media(hover:hover)]:opacity-0">
+        <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover/post:opacity-100 [@media(hover:hover)]:opacity-0 touch:opacity-100!">
           {!topicId && (
             <SharedTooltipTrigger
               label={gt`Message and replies`}
               render={
                 <Button
+                  className="touch:hidden"
                   size="icon-xs"
                   variant="ghost"
                   aria-label={gt`Message and replies`}
@@ -220,23 +261,58 @@ function Post({
                   to="/$environmentId/$threadId"
                   params={buildThreadRouteParams(scopeThreadRef(environmentId, post.threadId))}
                   aria-label={gt`View underlying session`}
-                  className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted"
+                  className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted touch:hidden"
                 >
                   <SquareTerminalIcon className="size-3.5" />
                 </Link>
               }
             />
           )}
-          {post.text && <MessageCopyButton text={post.text} variant="ghost" size="icon-xs" />}
+          {post.text && <MessageCopyButton text={post.text} variant="ghost" size="icon-xs-touch" />}
           {actions.canWrite && !room.archived && (!post.authorId || member) && !post.failure && (
             <Button
-              size="icon-xs"
+              size="icon-xs-touch"
               variant="ghost"
               aria-label={gt`Reply`}
               onClick={() => onReply(post)}
             >
               <ReplyIcon />
             </Button>
+          )}
+          {(!topicId || post.threadId) && (
+            <div className="hidden touch:block">
+              <Menu>
+                <MenuTrigger
+                  render={<Button size="icon-xs-touch" variant="ghost" aria-label={gt`More`} />}
+                >
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup side="top" align={mine ? "end" : "start"}>
+                  {!topicId && (
+                    <MenuItem density="touch" onClick={() => onTopic(post)}>
+                      <MessagesSquareIcon />
+                      {gt`Message and replies`}
+                    </MenuItem>
+                  )}
+                  {post.threadId && (
+                    <MenuItem
+                      density="touch"
+                      render={
+                        <Link
+                          to="/$environmentId/$threadId"
+                          params={buildThreadRouteParams(
+                            scopeThreadRef(environmentId, post.threadId),
+                          )}
+                        />
+                      }
+                    >
+                      <SquareTerminalIcon />
+                      {gt`View underlying session`}
+                    </MenuItem>
+                  )}
+                </MenuPopup>
+              </Menu>
+            </div>
           )}
         </div>
       </div>
@@ -321,7 +397,7 @@ export function Timeline({ jobs, ...props }: Props & { jobs: readonly MessengerJ
       ref={pane}
       onScroll={(event) => setScrolled(event.currentTarget.scrollTop < -60)}
     >
-      <div className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) shrink-0 flex-col gap-4 px-3 py-4 @2xl:px-6">
+      <div className="mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) shrink-0 flex-col gap-4 px-3 py-4 @2xl:px-6 phone:gap-3 phone:px-4 phone:py-3">
         {data && !room.lastSequence && (
           <div className={cn("flex flex-col items-center gap-2 px-2 text-center", "my-auto py-6")}>
             <div className="mb-1 flex -space-x-1.5">
@@ -333,8 +409,8 @@ export function Timeline({ jobs, ...props }: Props & { jobs: readonly MessengerJ
                 />
               ))}
             </div>
-            <h3 className="text-base font-semibold">{room.name}</h3>
-            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+            <h3 className="text-base font-semibold phone:text-lg">{room.name}</h3>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground phone:text-mobile-footnote phone:text-balance">
               {room.kind === "group"
                 ? gt`Mention an assistant, reply to a message, or let the first responder coordinate.`
                 : members[0]?.role}

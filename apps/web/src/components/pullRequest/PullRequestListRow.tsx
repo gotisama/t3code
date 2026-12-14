@@ -65,6 +65,7 @@ export function PullRequestRowLines({
   number,
   title,
   titleClassName,
+  className,
   status,
   signals,
   meta,
@@ -74,6 +75,7 @@ export function PullRequestRowLines({
   number: ReactNode;
   title: string;
   titleClassName?: string;
+  className?: string;
   status?: ReactNode;
   signals?: ReactNode;
   meta?: ReactNode;
@@ -81,7 +83,7 @@ export function PullRequestRowLines({
   updatedAt?: string | null | undefined;
 }) {
   return (
-    <span className="min-w-0 flex-1">
+    <span className={cn("min-w-0 flex-1", className)}>
       <span className="flex min-w-0 items-center gap-1.5">
         {number}
         <span className={cn("min-w-0 truncate text-sm", titleClassName)} dir={textDirection(title)}>

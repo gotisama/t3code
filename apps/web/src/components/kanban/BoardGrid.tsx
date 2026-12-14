@@ -26,6 +26,7 @@ import {
   PULL_REQUEST_PAGE_ROW_CLASS,
   PullRequestRowLines,
 } from "../pullRequest/PullRequestListRow";
+import { WorkspaceListGroup } from "../WorkspacePageContainer";
 import { RelativeTime } from "../RelativeTime";
 import { Separator } from "../ui/separator";
 
@@ -145,6 +146,7 @@ export function BoardGrid({
         </div>
         <PullRequestCompactFilterMenu<BoardFilter>
           label={gt`Task filters`}
+          touch
           closeOnClick
           outlined
           className="max-w-[48%]"
@@ -181,72 +183,83 @@ export function BoardGrid({
                 aria-label={label}
                 className={cn("min-w-0", !cards.length && "hidden @5xl/board:block")}
               >
-                <div className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground/70">
-                  <Icon aria-hidden className={cn("size-3.5 shrink-0", tone)} />
+                <div className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground/70 phone:px-3.5 phone:pb-2 phone:text-sm phone:text-muted-foreground">
+                  <Icon aria-hidden className={cn("size-3.5 shrink-0 phone:hidden", tone)} />
                   <h2 className="shrink-0">{label}</h2>
-                  <span className="shrink-0 text-muted-foreground/70 tabular-nums">
+                  <span className="shrink-0 text-muted-foreground/70 tabular-nums phone:ml-auto phone:text-muted-foreground">
                     {cards.length}
                   </span>
-                  <Separator className="min-w-2 flex-1" />
+                  <Separator className="min-w-2 flex-1 phone:hidden" />
                 </div>
                 {!cards.length && (
                   <p className="px-3 py-4 text-xs text-muted-foreground">{empty}</p>
                 )}
-                {cards.map(({ thread, project }) => {
-                  const issue =
-                    thread.source.lastError ||
-                    (thread.source.pendingRuntimeRequest
-                      ? thread.source.pendingRuntimeRequest.kind === "user_input"
-                        ? gt`Needs your input`
-                        : gt`Needs approval`
-                      : thread.source.kanbanHasResult === false
-                        ? gt`No result was returned. Check the conversation or send a follow-up.`
-                        : null);
-                  return (
-                    <button
-                      key={cardKey(thread)}
-                      type="button"
-                      data-board-card={id}
-                      onClick={() => onOpen(cardKey(thread))}
-                      className={cn(
-                        PULL_REQUEST_ROW_CLASS,
-                        PULL_REQUEST_PAGE_ROW_CLASS,
-                        "items-start hover:bg-accent/60 active:bg-accent",
-                      )}
-                    >
-                      <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone)} />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <PullRequestRowLines
-                          number={null}
-                          title={thread.title}
-                          titleClassName="line-clamp-2 whitespace-normal wrap-anywhere"
-                          metaClassName="@container/task-meta"
-                          updatedAt={thread.updatedAt}
-                          meta={
-                            <>
-                              {thread.worktreePath ? (
-                                <GitBranchIcon className="size-3 shrink-0" />
-                              ) : (
-                                <FolderIcon className="size-3 shrink-0" />
-                              )}
-                              <span className="truncate">{project?.title ?? thread.projectId}</span>
-                              <span className="hidden min-w-0 truncate @min-[17rem]/task-meta:block">
-                                {thread.modelSelection.model}
-                              </span>
-                            </>
-                          }
-                        />
-                        {issue ? (
-                          <span className="line-clamp-2 text-sm leading-relaxed wrap-anywhere text-warning">
-                            {issue}
-                          </span>
-                        ) : (
-                          preview?.thread === thread && <ResultExcerpt thread={thread} />
+                <WorkspaceListGroup>
+                  {cards.map(({ thread, project }) => {
+                    const issue =
+                      thread.source.lastError ||
+                      (thread.source.pendingRuntimeRequest
+                        ? thread.source.pendingRuntimeRequest.kind === "user_input"
+                          ? gt`Needs your input`
+                          : gt`Needs approval`
+                        : thread.source.kanbanHasResult === false
+                          ? gt`No result was returned. Check the conversation or send a follow-up.`
+                          : null);
+                    return (
+                      <button
+                        key={cardKey(thread)}
+                        type="button"
+                        data-board-card={id}
+                        onClick={() => onOpen(cardKey(thread))}
+                        className={cn(
+                          PULL_REQUEST_ROW_CLASS,
+                          PULL_REQUEST_PAGE_ROW_CLASS,
+                          "items-start hover:bg-accent/60 active:bg-accent phone:gap-2.5 phone:rounded-none phone:px-3.5 phone:py-3.5",
                         )}
-                      </span>
-                    </button>
-                  );
-                })}
+                      >
+                        <Icon
+                          aria-hidden
+                          className={cn("mt-0.5 size-4 shrink-0 phone:mt-0 phone:size-5", tone)}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-1.5">
+                          <PullRequestRowLines
+                            number={null}
+                            title={thread.title}
+                            className="phone:flex phone:flex-col-reverse phone:gap-1.5"
+                            titleClassName="line-clamp-2 whitespace-normal wrap-anywhere phone:text-mobile-body phone:font-medium phone:break-keep"
+                            metaClassName="@container/task-meta phone:text-mobile-label"
+                            updatedAt={thread.updatedAt}
+                            meta={
+                              <>
+                                {thread.worktreePath ? (
+                                  <GitBranchIcon className="size-3 shrink-0" />
+                                ) : (
+                                  <FolderIcon className="size-3 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {project?.title ?? thread.projectId}
+                                </span>
+                                <span className="hidden min-w-0 truncate @min-[17rem]/task-meta:block phone:hidden!">
+                                  {thread.modelSelection.model}
+                                </span>
+                              </>
+                            }
+                          />
+                          {issue ? (
+                            <span className="line-clamp-2 text-sm leading-relaxed wrap-anywhere text-warning">
+                              {issue}
+                            </span>
+                          ) : (
+                            preview?.thread === thread && <ResultExcerpt thread={thread} />
+                          )}
+                          <span className="hidden truncate text-mobile-label text-muted-foreground phone:block">
+                            {thread.modelSelection.model}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </WorkspaceListGroup>
               </section>
             );
           })}
@@ -273,7 +286,7 @@ function ResultExcerpt({ thread }: { thread: EnvironmentThreadShell }) {
     .replace(/\s+/g, " ")
     .trim();
   return text ? (
-    <span className="line-clamp-3 text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+    <span className="line-clamp-3 text-sm leading-relaxed wrap-anywhere text-muted-foreground phone:text-foreground/80">
       {text}
     </span>
   ) : null;
@@ -316,8 +329,8 @@ export function TaskSheet({
     if (text && (await actions.send(thread, text, images.images))) close();
   }
   const context = (
-    <details className="border-t pt-3 text-xs text-muted-foreground">
-      <summary className="cursor-pointer py-1 font-medium">{gt`Task details`}</summary>
+    <details className="border-t pt-3 text-xs text-muted-foreground phone:text-sm">
+      <summary className="cursor-pointer py-1 font-medium phone:py-2.5">{gt`Task details`}</summary>
       <div className="mt-2 grid gap-2">
         <div className="flex items-start gap-1.5">
           <FolderIcon className="mt-0.5 size-3.5 shrink-0" />
@@ -371,16 +384,22 @@ export function TaskSheet({
         if (!open && !actions.busy) close();
       }}
     >
-      <SheetPopup size="reading">
+      <SheetPopup size="reading" backOnPhone>
         <SheetHeader>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground phone:h-14 phone:pl-9 phone:text-mobile-body phone:text-foreground">
             <column.icon className={cn("size-4", column.tone)} />
             {column.label}
-            <span aria-hidden>·</span>
-            <RelativeTime timestamp={thread.updatedAt} />
+            <span aria-hidden className="phone:hidden">
+              ·
+            </span>
+            <span className="phone:ml-auto phone:text-mobile-label phone:text-muted-foreground">
+              <RelativeTime timestamp={thread.updatedAt} />
+            </span>
           </div>
           <SheetTitle>
-            <span className="line-clamp-2 text-balance wrap-anywhere">{thread.title}</span>
+            <span className="line-clamp-2 text-balance wrap-anywhere phone:break-keep">
+              {thread.title}
+            </span>
           </SheetTitle>
           <SheetDescription>
             <span className="block truncate">
@@ -394,7 +413,7 @@ export function TaskSheet({
           </p>
         )}
         {stage === "todo" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pb-6">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pb-6 phone:px-4">
             {project && (
               <DraftDispatch project={project} thread={thread} actions={actions} close={close} />
             )}
@@ -403,16 +422,16 @@ export function TaskSheet({
         ) : (
           <BoardConversation thread={thread} context={context}>
             {stage === "review" && !reviewing && (
-              <div className="grid shrink-0 gap-2 border-t bg-popover px-5 pt-3 pb-4">
+              <div className="grid shrink-0 gap-2 border-t bg-popover px-5 pt-3 pb-4 phone:bg-background phone:px-4 phone:pb-3">
                 <p className="text-xs text-muted-foreground">{gt`Accepting records your decision. It does not merge or push code.`}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
-                    size="lg"
+                    size="lg-touch"
                     variant="outline"
                     disabled={blocked}
                     onClick={() => setReviewing(true)}
                   >{gt`Send back for changes`}</Button>
-                  <Button size="lg" disabled={blocked} onClick={() => void change("accept")}>
+                  <Button size="lg-touch" disabled={blocked} onClick={() => void change("accept")}>
                     <ClipboardCheckIcon />
                     {gt`Accept result`}
                   </Button>
@@ -422,7 +441,7 @@ export function TaskSheet({
           </BoardConversation>
         )}
         {canReply && (reviewing || stage === "attention") && (
-          <div className="grid max-h-[50dvh] shrink-0 gap-2 overflow-auto border-t px-5 pt-3 pb-4">
+          <div className="grid max-h-[50dvh] shrink-0 gap-2 overflow-auto border-t px-5 pt-3 pb-4 phone:max-h-[60dvh] phone:px-4">
             <Textarea
               placeholder={gt`What should change?`}
               aria-label={gt`Feedback`}
@@ -437,12 +456,17 @@ export function TaskSheet({
               }}
             />
             {images.thumbnails}
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 phone:gap-1">
               {images.attachButton}
               {reviewing && (
-                <Button variant="ghost" onClick={() => setReviewing(false)}>{gt`Cancel`}</Button>
+                <Button
+                  size="sm-touch"
+                  variant="ghost"
+                  onClick={() => setReviewing(false)}
+                >{gt`Cancel`}</Button>
               )}
               <Button
+                size="sm-touch"
                 disabled={blocked || !feedback.trim()}
                 onClick={() => void send()}
               >{gt`Continue in this task`}</Button>
@@ -453,6 +477,7 @@ export function TaskSheet({
           <div className="grid border-t px-5 pt-3 pb-4">
             <Button
               variant="outline"
+              size="lg-touch"
               disabled={blocked}
               onClick={() => void change("reopen")}
             >{gt`Reopen task`}</Button>
@@ -555,7 +580,10 @@ function DraftDispatch({
             </div>
           </>
         ) : (
-          <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+          <p
+            dir="auto"
+            className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere phone:text-mobile-body"
+          >
             {text}
           </p>
         )}
@@ -593,7 +621,7 @@ function DraftDispatch({
             </p>
           )}
           <Button
-            size="lg"
+            size="lg-touch"
             disabled={!model || !allowed || actions.busy || images.loading || !!problem}
             onClick={async () => {
               if (

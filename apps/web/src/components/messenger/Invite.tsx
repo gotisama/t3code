@@ -33,7 +33,7 @@ export function Invite({
       <PopoverTrigger
         render={
           <Button
-            size="sm"
+            size="sm-touch"
             variant={selection.length ? "secondary" : "ghost"}
             disabled={disabled}
           />

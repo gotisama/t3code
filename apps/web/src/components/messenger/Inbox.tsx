@@ -18,6 +18,7 @@ import { useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { WorkspaceListGroup } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { PullRequestSearchInput } from "../pullRequest/PullRequestListFilters";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
@@ -87,11 +88,12 @@ export function Inbox({
     );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-w-0 items-center gap-1 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-1 px-3 py-2 phone:px-3.5 phone:pb-3">
         {rooms.length > 0 ? (
           <>
             <div className="min-w-0 flex-1">
               <PullRequestSearchInput
+                touch
                 label={gt`Search chats`}
                 placeholder={gt`Search chats`}
                 value={query}
@@ -103,6 +105,7 @@ export function Inbox({
               label={gt`Filter chats`}
               closeOnClick
               iconOnly
+              touch
               options={[
                 { value: "all", label: gt`All`, Icon: ListFilterIcon },
                 { value: "direct", label: gt`Direct chats`, Icon: BotIcon },
@@ -119,14 +122,16 @@ export function Inbox({
         {canWrite && (
           <Popover open={adding} onOpenChange={setAdding}>
             <PopoverTrigger
-              render={<Button size="icon-sm" variant="ghost" aria-label={gt`New conversation`} />}
+              render={
+                <Button size="icon-touch" variant="ghost" aria-label={gt`New conversation`} />
+              }
             >
               <PlusIcon />
             </PopoverTrigger>
             <PopoverPopup align="end">
               <div className="flex flex-col gap-1">
                 <Button
-                  size="sm"
+                  size="sm-touch"
                   variant="ghost"
                   onClick={() => {
                     setAdding(false);
@@ -137,7 +142,7 @@ export function Inbox({
                   {gt`New assistant`}
                 </Button>
                 <Button
-                  size="sm"
+                  size="sm-touch"
                   variant="ghost"
                   onClick={() => {
                     setAdding(false);
@@ -152,76 +157,80 @@ export function Inbox({
           </Popover>
         )}
       </div>
-      <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1">
-        {shown.map((room) => {
-          const active = jobs.filter((j) => j.roomId === room.id);
-          const status = pending.has(room.id)
-            ? gt`Needs your response`
-            : active.length
-              ? gt`${{ name: bots.find((b) => b.id === active[0]?.botId)?.name ?? room.name }} is working…`
-              : drafts.has(room.id)
-                ? gt`Draft`
-                : "";
-          const author =
-            room.kind === "group" && room.lastAuthorId
-              ? bots.find((b) => b.id === room.lastAuthorId)?.name
-              : null;
-          const description =
-            room.kind === "group"
-              ? bots
-                  .filter((b) => room.members.some((m) => m.botId === b.id))
-                  .map((m) => m.name)
-                  .join(" · ")
-              : bots.find((b) => b.id === room.leadId)?.role;
-          return (
-            <button
-              key={room.id}
-              type="button"
-              data-room={room.id}
-              aria-current={selected === room.id}
-              className={cn(
-                "flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/60 active:bg-accent",
-                room.id === selected && "@2xl/inbox:bg-accent",
-              )}
-              onClick={() => open(room.id)}
-            >
-              <RoomPortrait room={room} bots={bots} />
-              <span className="min-w-0 flex-1 space-y-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{room.name}</span>
-                  {!!room.lastSequence && (
-                    <span className="text-xs text-muted-foreground">
-                      {messageTime(room.updatedAt)}
+      <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1 phone:px-3.5 phone:pb-safe-gutter">
+        <WorkspaceListGroup>
+          {shown.map((room) => {
+            const active = jobs.filter((j) => j.roomId === room.id);
+            const status = pending.has(room.id)
+              ? gt`Needs your response`
+              : active.length
+                ? gt`${{ name: bots.find((b) => b.id === active[0]?.botId)?.name ?? room.name }} is working…`
+                : drafts.has(room.id)
+                  ? gt`Draft`
+                  : "";
+            const author =
+              room.kind === "group" && room.lastAuthorId
+                ? bots.find((b) => b.id === room.lastAuthorId)?.name
+                : null;
+            const description =
+              room.kind === "group"
+                ? bots
+                    .filter((b) => room.members.some((m) => m.botId === b.id))
+                    .map((m) => m.name)
+                    .join(" · ")
+                : bots.find((b) => b.id === room.leadId)?.role;
+            return (
+              <button
+                key={room.id}
+                type="button"
+                data-room={room.id}
+                aria-current={selected === room.id}
+                className={cn(
+                  "flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/60 active:bg-accent phone:min-h-19 phone:gap-3 phone:rounded-none phone:px-3.5 phone:py-3.5",
+                  room.id === selected && "@2xl/inbox:bg-accent",
+                )}
+                onClick={() => open(room.id)}
+              >
+                <RoomPortrait room={room} bots={bots} />
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium phone:text-mobile-body">
+                      {room.name}
                     </span>
-                  )}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate text-xs",
-                      pending.has(room.id)
-                        ? "text-warning"
-                        : status
-                          ? "text-info"
-                          : "text-muted-foreground",
+                    {!!room.lastSequence && (
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {messageTime(room.updatedAt)}
+                      </span>
                     )}
-                  >
-                    {status ||
-                      (room.lastSequence
-                        ? (author ? author + " · " : "") + (room.preview || gt`View message`)
-                        : description)}
                   </span>
-                  {unread(room, reads) && (
+                  <span className="flex items-center gap-2">
                     <span
-                      aria-label={gt`Unread`}
-                      className="size-2 shrink-0 rounded-full bg-info"
-                    />
-                  )}
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-xs phone:text-mobile-footnote",
+                        pending.has(room.id)
+                          ? "text-warning"
+                          : status
+                            ? "text-info"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {status ||
+                        (room.lastSequence
+                          ? (author ? author + " · " : "") + (room.preview || gt`View message`)
+                          : description)}
+                    </span>
+                    {unread(room, reads) && (
+                      <span
+                        aria-label={gt`Unread`}
+                        className="size-2 shrink-0 rounded-full bg-info"
+                      />
+                    )}
+                  </span>
                 </span>
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </WorkspaceListGroup>
         {!shown.length && rooms.length > 0 && (
           <p className="my-8 px-4 text-center text-xs text-muted-foreground">{gt`No matching conversations`}</p>
         )}
@@ -240,8 +249,8 @@ export function Inbox({
               >
                 <Portrait index={s.avatar} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{s.name}</span>
-                  <span className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                  <span className="block text-sm font-medium phone:text-mobile-body">{s.name}</span>
+                  <span className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground phone:text-mobile-footnote">
                     {s.role}
                   </span>
                 </span>

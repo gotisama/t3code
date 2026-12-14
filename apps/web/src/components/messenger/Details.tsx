@@ -48,29 +48,38 @@ export function Details({
         if (!open) close();
       }}
     >
-      <SheetPopup>
+      <SheetPopup size="inspector">
         <SheetHeader>
-          <SheetTitle>{room.name}</SheetTitle>
-          <SheetDescription>{project.title}</SheetDescription>
+          <SheetTitle>
+            <span className="line-clamp-2 wrap-anywhere">{room.name}</span>
+          </SheetTitle>
+          <SheetDescription>
+            <span className="block truncate">{project.title}</span>
+          </SheetDescription>
         </SheetHeader>
-        <div className="min-h-0 space-y-5 overflow-y-auto px-6 pb-6">
+        <div className="min-h-0 space-y-5 overflow-y-auto px-6 pb-6 phone:px-4">
           <p
             dir="auto"
-            className="rounded-lg bg-muted/50 px-3 py-2 text-xs wrap-anywhere text-muted-foreground"
+            className="rounded-lg bg-muted/50 px-3 py-2 text-xs wrap-anywhere text-muted-foreground phone:rounded-2xl phone:bg-card phone:p-3.5 phone:text-mobile-label/5"
           >
             {project.workspaceRoot}
           </p>
           {bots
             .filter((b) => room.members.some((m) => m.botId === b.id))
             .map((bot) => (
-              <section key={bot.id} className="space-y-2">
+              <section
+                key={bot.id}
+                className="space-y-2 phone:rounded-mobile-group phone:bg-card phone:p-3.5"
+              >
                 <div className="flex items-center gap-2">
                   <Portrait index={bot.avatar} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-medium">{bot.name}</span>
+                      <span className="truncate text-sm font-medium phone:text-mobile-body">
+                        {bot.name}
+                      </span>
                       {room.kind === "group" && bot.id === room.leadId && (
-                        <span className="shrink-0 rounded-md bg-info/10 px-1.5 py-0.5 text-xs text-info">{gt`First responder`}</span>
+                        <span className="max-w-1/2 shrink-0 truncate rounded-md bg-info/10 px-1.5 py-0.5 text-xs text-info">{gt`First responder`}</span>
                       )}
                     </div>
                     <p className="truncate text-xs text-muted-foreground">
@@ -79,7 +88,7 @@ export function Details({
                   </div>
                   {room.kind === "group" && (
                     <Button
-                      size="icon-sm"
+                      size="icon-touch"
                       variant="ghost"
                       aria-label={gt`Message ${{ name: bot.name }}`}
                       onClick={() => direct(bot.id)}
@@ -89,7 +98,7 @@ export function Details({
                   )}
                   {actions.canWrite && (
                     <Button
-                      size="icon-sm"
+                      size="icon-touch"
                       variant="ghost"
                       aria-label={gt`Edit assistant`}
                       onClick={() => edit(bot)}
@@ -99,7 +108,7 @@ export function Details({
                     </Button>
                   )}
                 </div>
-                <p className="text-sm leading-6 whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                <p className="text-sm leading-6 whitespace-pre-wrap wrap-anywhere text-muted-foreground phone:text-mobile-body phone:text-foreground/90">
                   {bot.role}
                 </p>
                 <p className="flex items-center justify-between text-xs text-muted-foreground">
@@ -121,7 +130,7 @@ export function Details({
           {actions.canWrite && (
             <div className="flex flex-wrap gap-2 border-t pt-4">
               <Button
-                size="sm"
+                size="sm-touch"
                 variant="outline"
                 disabled={actions.busy || !!current.length}
                 onClick={manage}
@@ -130,7 +139,7 @@ export function Details({
                 {room.kind === "group" ? gt`Manage group` : gt`New group`}
               </Button>
               <Button
-                size="sm"
+                size="sm-touch"
                 variant="ghost"
                 disabled={actions.busy || !!current.length}
                 onClick={archive}

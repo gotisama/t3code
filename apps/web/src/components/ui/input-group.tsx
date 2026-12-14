@@ -15,6 +15,8 @@ const inputGroupVariants = cva(
       size: {
         default: null,
         lg: "h-9",
+        search:
+          "phone:min-h-12 phone:[--control-radius:1.5rem] phone:**:[input]:min-h-[46px] phone:**:[input]:text-base",
       },
       variant: {
         default:

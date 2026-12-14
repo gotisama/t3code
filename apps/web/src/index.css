@@ -2,6 +2,27 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 
+/* Match the compact workspace in apps/mobile/src/lib/layout.ts, including landscape phones. */
+@custom-variant phone {
+  @media (width < 600px), (height < 600px) and (pointer: coarse) {
+    @slot;
+  }
+}
+
+/* Keep adjacent actions clear of Button's 44px hit areas, including on split tablets. */
+@custom-variant touch {
+  @media (width < 600px), (pointer: coarse) {
+    @slot;
+  }
+}
+
+/* A pushed page owns the back affordance in the sidebar trigger's place. */
+@variant phone {
+  [data-messenger-page]:has(> [data-phone-detail]) ~ [data-sidebar-control] {
+    display: none;
+  }
+}
+
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {
   syntax: "<length>";
@@ -190,6 +211,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @theme inline {
+  /* Mirror apps/mobile/src/lib/{typography,designTokens}.ts and ThreadComposer.
+     Use rem here to keep the web client's text scaling. */
+  --text-mobile-title: 1.3125rem;
+  --text-mobile-title--line-height: 1.75rem;
+  --text-mobile-body: 1rem;
+  --text-mobile-body--line-height: 1.4375rem;
+  --text-mobile-label: 0.8125rem;
+  --text-mobile-label--line-height: 1.0625rem;
+  --text-mobile-footnote: 0.875rem;
+  --text-mobile-footnote--line-height: 1.1875rem;
+  --radius-mobile-group: 1.75rem;
+  --radius-mobile-composer: 1.6875rem;
+
   /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
      badges, counters, keyboard hints and diagnostics tables. 2xs is 11px,
      3xs is 10px. Provider icon overlays use 4xs (8px) and 5xs (7px) to fit
@@ -1186,6 +1220,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    to the safe area. */
 @utility pt-safe {
   padding-top: max(env(safe-area-inset-top), 0px);
+}
+@utility pb-safe-gutter {
+  padding-bottom: calc(env(safe-area-inset-bottom) + --spacing(4));
 }
 @utility pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);

@@ -17,6 +17,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerLabel,
   outlined = false,
   iconOnly = false,
+  touch = false,
   closeOnClick,
   value,
   options,
@@ -28,6 +29,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerLabel?: string;
   outlined?: boolean;
   iconOnly?: boolean;
+  touch?: boolean;
   closeOnClick?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
@@ -46,15 +48,18 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
         render={
           outlined ? (
-            <Button variant="outline" size={iconOnly ? "icon" : "default"} />
+            <Button
+              variant="outline"
+              size={iconOnly ? "icon" : touch ? "filter-touch" : "default"}
+            />
           ) : (
-            <Button variant="ghost-muted" size="sm" />
+            <Button variant="ghost-muted" size={touch && iconOnly ? "icon-touch" : "sm"} />
           )
         }
         className={cn("min-w-0", className)}
       >
         {iconOnly ? (
-          <current.Icon aria-hidden className="size-4" />
+          <current.Icon aria-hidden className={touch ? "size-4 phone:size-5" : "size-4"} />
         ) : triggerLabel ? (
           <>
             {triggerIcon}
@@ -76,6 +81,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
                 value={option.value}
                 closeOnClick={closeOnClick}
                 disabled={option.unavailable !== undefined}
+                density={touch ? "touch" : "default"}
                 className="data-disabled:pointer-events-auto"
               >
                 <span className="flex min-w-0 items-center gap-2">

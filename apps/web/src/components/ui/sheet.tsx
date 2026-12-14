@@ -1,6 +1,6 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+import { ArrowLeftIcon, XIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
@@ -64,6 +64,7 @@ function SheetPopup({
   showCloseButton = true,
   keepMounted = false,
   size = "default",
+  backOnPhone = false,
   transitionDurationMs,
   side = "right",
   variant = "default",
@@ -72,7 +73,8 @@ function SheetPopup({
 }: SheetPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   keepMounted?: boolean;
-  size?: "default" | "reading";
+  size?: "default" | "reading" | "inspector";
+  backOnPhone?: boolean;
   transitionDurationMs?: number;
   side?: "right" | "left" | "top" | "bottom";
   variant?: "default" | "inset";
@@ -83,22 +85,19 @@ function SheetPopup({
       ? undefined
       : ({ transitionDuration: `${transitionDurationMs}ms` } satisfies CSSProperties);
   const instant = transitionDurationMs === 0;
+  const workspaceSheet = size === "reading" || size === "inspector";
 
   return (
     <SheetPortal keepMounted={keepMounted}>
       <SheetBackdrop
         className={cn(
-          size === "reading" && "z-50",
+          workspaceSheet && "z-50",
           instant &&
             "transition-none! data-ending-style:opacity-100! data-starting-style:opacity-100!",
         )}
         style={transitionStyle}
       />
-      <SheetViewport
-        side={side}
-        variant={variant}
-        className={size === "reading" ? "z-50" : undefined}
-      >
+      <SheetViewport side={side} variant={variant} className={workspaceSheet ? "z-50" : undefined}>
         <SheetPrimitive.Popup
           className={cn(
             "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-popover not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 transition-[opacity,translate] duration-200 ease-in-out will-change-transform before:pointer-events-none before:absolute before:inset-0 before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 max-sm:before:hidden dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
@@ -111,12 +110,16 @@ function SheetPopup({
             side === "right" &&
               "col-start-2 w-[calc(100%-(--spacing(12)))] max-w-md border-s data-ending-style:translate-x-8 data-starting-style:translate-x-8",
             size === "reading" && "w-full max-w-2xl pt-safe pb-safe max-sm:border-0",
+            workspaceSheet &&
+              "phone:w-full phone:max-w-none phone:bg-background phone:pt-safe phone:pb-safe phone:border-0",
             variant === "inset" &&
               "before:hidden sm:rounded-2xl sm:border sm:before:rounded-[calc(var(--radius-2xl)-1px)] sm:**:data-[slot=sheet-footer]:rounded-b-[calc(var(--radius-2xl)-1px)]",
             instant &&
               "transition-none! will-change-auto! data-ending-style:translate-x-0! data-starting-style:translate-x-0! data-ending-style:translate-y-0! data-starting-style:translate-y-0! data-ending-style:opacity-100! data-starting-style:opacity-100!",
             className,
           )}
+          data-reading={workspaceSheet || undefined}
+          data-back={backOnPhone || undefined}
           data-slot="sheet-popup"
           render={keepMounted ? undefined : renderRetainedPopup}
           style={{ ...transitionStyle, ...style }}
@@ -128,11 +131,14 @@ function SheetPopup({
               aria-label={gt({ context: "button, closes the panel" })`Close`}
               className={cn(
                 "absolute end-2 top-2",
-                size === "reading" && "top-[calc(env(safe-area-inset-top)+--spacing(2))]",
+                workspaceSheet && "top-[calc(env(safe-area-inset-top)+--spacing(2))]",
+                workspaceSheet &&
+                  "phone:start-1 phone:end-auto phone:top-[calc(env(safe-area-inset-top)+--spacing(1.5))]",
               )}
-              render={<Button size="icon" variant="ghost" />}
+              render={<Button size={workspaceSheet ? "icon-touch" : "icon"} variant="ghost" />}
             >
-              <XIcon />
+              {backOnPhone && <ArrowLeftIcon className="hidden phone:block" />}
+              <XIcon className={backOnPhone ? "phone:hidden" : undefined} />
             </SheetPrimitive.Close>
           )}
         </SheetPrimitive.Popup>
@@ -146,6 +152,8 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       className={cn(
         "flex flex-col gap-2 p-6 in-[[data-slot=sheet-popup]:has([data-slot=sheet-panel])]:pb-3 max-sm:pb-4",
+        "in-data-reading:phone:gap-1 in-data-reading:phone:pr-4 in-data-reading:phone:pt-3 in-data-reading:phone:pl-13 in-data-reading:phone:pb-3",
+        "in-data-back:phone:pl-4! in-data-back:phone:pt-0!",
         className,
       )}
       data-slot="sheet-header"
@@ -157,7 +165,10 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
 function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
-      className={cn("font-semibold text-xl leading-snug", className)}
+      className={cn(
+        "font-semibold text-xl leading-snug in-data-reading:phone:text-mobile-title in-data-reading:phone:font-medium",
+        className,
+      )}
       data-slot="sheet-title"
       {...props}
     />

@@ -22,12 +22,13 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label?: string;
   icon?: LucideIcon;
   extraFlavors?: Readonly<Record<string, string>>;
-  size?: "xs" | "icon-xs";
+  size?: "xs" | "icon-xs" | "icon-xs-touch";
   variant?: "outline" | "ghost";
   className?: string;
 }) {
   const gt = useGT();
   const label = labelProp ?? gt`Copy message`;
+  const iconClass = size === "icon-xs-touch" ? "size-3 touch:size-4.5" : "size-3";
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     onError: (error: Error) => showAnchoredCopyErrorToast(ref, error),
@@ -55,7 +56,11 @@ export const MessageCopyButton = memo(function MessageCopyButton({
         </>
       }
     >
-      {isCopied ? <CheckIcon className="size-3 text-primary" /> : <Icon className="size-3" />}
+      {isCopied ? (
+        <CheckIcon className={iconClass + " text-primary"} />
+      ) : (
+        <Icon className={iconClass} />
+      )}
     </SharedTooltipTrigger>
   );
 });

@@ -29,6 +29,7 @@ function ToggleGroup({
         orientation === "horizontal"
           ? "*:pointer-coarse:after:min-w-auto"
           : "*:pointer-coarse:after:min-h-auto",
+        size === "segmented-touch" && "phone:w-full phone:rounded-full",
         variant === "segmented"
           ? "gap-0.5 rounded-lg bg-input/40 p-0.5"
           : variant === "default"
